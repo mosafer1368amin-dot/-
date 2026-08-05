@@ -248,7 +248,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 <table class="meta-table">
                     <tr>
                         <td width="50%"><strong>نام فروشگاه/فروشنده:</strong> ${invoice.sellerName.ifEmpty { "---" }}</td>
-                        <td width="50%"><strong>شماره تماس:</strong> ${invoice.sellerPhone.toPersianDigits().ifEmpty { "---" }}</td>
+                        <td width="50%"><strong>شماره تماس:</strong> <span style="direction: ltr; display: inline-block;">${invoice.sellerPhone.toPersianDigits().ifEmpty { "---" }}</span></td>
                     </tr>
                     <tr>
                         <td colspan="2"><strong>نشانی فروشنده:</strong> ${invoice.sellerAddress.ifEmpty { "---" }}</td>
@@ -259,7 +259,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 <table class="meta-table">
                     <tr>
                         <td width="50%"><strong>نام خریدار:</strong> ${invoice.customerName.ifEmpty { "---" }}</td>
-                        <td width="50%"><strong>شماره تماس:</strong> ${invoice.customerPhone.toPersianDigits().ifEmpty { "---" }}</td>
+                        <td width="50%"><strong>شماره تماس:</strong> <span style="direction: ltr; display: inline-block;">${invoice.customerPhone.toPersianDigits().ifEmpty { "---" }}</span></td>
                     </tr>
                     <tr>
                         <td colspan="2"><strong>نشانی خریدار:</strong> ${invoice.customerAddress.ifEmpty { "---" }}</td>
@@ -305,12 +305,12 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 <div class="section-title">اطلاعات حساب بانکی جهت تسویه</div>
                 <table class="meta-table">
                     <tr>
-                        <td width="50%"><strong>شماره کارت:</strong> ${invoice.bankCardNumber.chunked(4).joinToString("-").toPersianDigits()}</td>
+                        <td width="50%"><strong>شماره کارت:</strong> <span style="direction: ltr; display: inline-block;">${invoice.bankCardNumber.chunked(4).joinToString("-").toPersianDigits()}</span></td>
                         <td width="50%"><strong>نام صاحب حساب:</strong> ${invoice.bankOwnerName.ifEmpty { "---" }}</td>
                     </tr>
                     ${if (invoice.bankSheba.isNotEmpty()) """
                     <tr>
-                        <td colspan="2"><strong>شماره شبا (IR):</strong> ${invoice.bankSheba.toPersianDigits()}</td>
+                        <td colspan="2"><strong>شماره شبا (IR):</strong> <span style="direction: ltr; display: inline-block;">${invoice.bankSheba.toPersianDigits()}</span></td>
                     </tr>
                     """ else ""}
                 </table>
@@ -331,7 +331,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                             <div class="digital-stamp-name">امین شیراوند</div>
                             <div class="digital-stamp-approved">« تایید شد »</div>
                             <div class="digital-stamp-line"></div>
-                            <div>تلفن: ۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲</div>
+                            <div>تلفن: <span style="direction: ltr; display: inline-block;">۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲</span></div>
                         </div>
                         """ else ""}
                         <div class="signature-line">مهر و امضای فروشنده</div>
