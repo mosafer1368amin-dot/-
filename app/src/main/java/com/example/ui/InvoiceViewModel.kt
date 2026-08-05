@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -30,6 +31,62 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
     private val database = AppDatabase.getDatabase(application)
     private val repository = InvoiceRepository(database.invoiceDao())
     val settingsManager = SettingsManager(application)
+
+    init {
+        viewModelScope.launch {
+            try {
+                val list = repository.allInvoices.first()
+                if (list.isEmpty()) {
+                    if (settingsManager.sellerName.isEmpty() || settingsManager.sellerName == "الکتریکی و سیم‌کشی آریا") {
+                        settingsManager.sellerName = "خدمات برق ساختمان امین شیراوند"
+                        settingsManager.sellerPhone = "۰۹۱۹۶۶۲۱۶۹۰ - ۰۹۳۲۸۶۱۹۷۲"
+                        settingsManager.sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر"
+                        settingsManager.bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱"
+                        settingsManager.bankSheba = "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+                        settingsManager.bankOwnerName = "امین شیراوند"
+                        settingsManager.showDigitalStamp = true
+                        settingsManager.defaultTax = 0f
+                    }
+                    
+                    val sampleInvoice = Invoice(
+                        invoiceNumber = "۱۰۶۲",
+                        date = getCurrentPersianDatePlaceholder(),
+                        customerName = "پروژه مسکونی نما",
+                        customerPhone = "۰۹۱۲۰۰۰۰۰۰۰",
+                        customerAddress = "تهران، خیابان پاسداران، بوستان پنجم",
+                        sellerName = "خدمات برق ساختمان امین شیراوند",
+                        sellerPhone = "۰۹۱۹۶۶۲۱۶۹۰ - ۰۹۳۲۸۶۱۹۷۲",
+                        sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر",
+                        bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱",
+                        bankSheba = "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲",
+                        bankOwnerName = "امین شیراوند",
+                        showDigitalStamp = true,
+                        items = listOf(
+                            InvoiceItem(
+                                id = UUID.randomUUID().toString(),
+                                name = "کابل کشی نما",
+                                quantity = 1.0,
+                                unitPrice = 15000000.0
+                            ),
+                            InvoiceItem(
+                                id = UUID.randomUUID().toString(),
+                                name = "نصب چراغ نما",
+                                quantity = 1.0,
+                                unitPrice = 5000000.0
+                            )
+                        ),
+                        discount = 0.0,
+                        taxPercent = 0.0,
+                        notes = "بابت تسویه حساب دستمزد برق‌کشی و نورپردازی نما. تایید خدمات اجرا شده توسط پیمانکار.",
+                        timestamp = System.currentTimeMillis()
+                    )
+                    repository.insertInvoice(sampleInvoice)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
 
     // Search query state
     val searchQuery = MutableStateFlow("")
@@ -78,6 +135,10 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
     val formDiscount = MutableStateFlow("0")
     val formTaxPercent = MutableStateFlow("0")
     val formNotes = MutableStateFlow("")
+    val formBankCardNumber = MutableStateFlow("")
+    val formBankSheba = MutableStateFlow("")
+    val formBankOwnerName = MutableStateFlow("")
+    val formShowDigitalStamp = MutableStateFlow(true)
 
     // Initialize/Reset AddEdit form
     fun initForm(invoiceId: Int? = null) {
@@ -97,6 +158,10 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                 formDiscount.value = "0"
                 formTaxPercent.value = settingsManager.defaultTax.toInt().toString()
                 formNotes.value = ""
+                formBankCardNumber.value = settingsManager.bankCardNumber
+                formBankSheba.value = settingsManager.bankSheba
+                formBankOwnerName.value = settingsManager.bankOwnerName
+                formShowDigitalStamp.value = settingsManager.showDigitalStamp
             } else {
                 // Load existing invoice
                 repository.getInvoiceById(invoiceId).collect { invoice ->
@@ -114,6 +179,10 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                         formDiscount.value = it.discount.toInt().toString()
                         formTaxPercent.value = it.taxPercent.toInt().toString()
                         formNotes.value = it.notes
+                        formBankCardNumber.value = it.bankCardNumber
+                        formBankSheba.value = it.bankSheba
+                        formBankOwnerName.value = it.bankOwnerName
+                        formShowDigitalStamp.value = it.showDigitalStamp
                     }
                 }
             }
@@ -152,6 +221,10 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
             discount = formDiscount.value.toDoubleOrNull() ?: 0.0,
             taxPercent = formTaxPercent.value.toDoubleOrNull() ?: 0.0,
             notes = formNotes.value,
+            bankCardNumber = formBankCardNumber.value,
+            bankSheba = formBankSheba.value,
+            bankOwnerName = formBankOwnerName.value,
+            showDigitalStamp = formShowDigitalStamp.value,
             timestamp = System.currentTimeMillis()
         )
         viewModelScope.launch {

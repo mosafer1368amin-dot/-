@@ -20,6 +20,10 @@ data class Invoice(
     val discount: Double = 0.0,
     val taxPercent: Double = 0.0,
     val notes: String = "",
+    val bankCardNumber: String = "",
+    val bankSheba: String = "",
+    val bankOwnerName: String = "",
+    val showDigitalStamp: Boolean = true,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     val subtotal: Double

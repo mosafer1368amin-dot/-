@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -9,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -341,6 +346,10 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
     val discount by viewModel.formDiscount.collectAsStateWithLifecycle()
     val taxPercent by viewModel.formTaxPercent.collectAsStateWithLifecycle()
     val notes by viewModel.formNotes.collectAsStateWithLifecycle()
+    val bankCardNumber by viewModel.formBankCardNumber.collectAsStateWithLifecycle()
+    val bankSheba by viewModel.formBankSheba.collectAsStateWithLifecycle()
+    val bankOwnerName by viewModel.formBankOwnerName.collectAsStateWithLifecycle()
+    val showDigitalStamp by viewModel.formShowDigitalStamp.collectAsStateWithLifecycle()
 
     var showAddItemDialog by remember { mutableStateOf(false) }
 
@@ -489,6 +498,63 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 2
                     )
+                }
+            }
+
+            // Bank Info and Stamp Block
+            SectionHeader(title = "اطلاعات حساب بانکی و مهر فاکتور")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = bankCardNumber,
+                        onValueChange = { viewModel.formBankCardNumber.value = it },
+                        label = { Text("شماره کارت بانکی") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = bankSheba,
+                        onValueChange = { viewModel.formBankSheba.value = it },
+                        label = { Text("شماره شبا (IR)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = bankOwnerName,
+                        onValueChange = { viewModel.formBankOwnerName.value = it },
+                        label = { Text("نام صاحب حساب / کارت") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("درج مهر در فاکتور", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                "مهر دیجیتال خدمات برق امین شیراوند در پایین پیش‌نمایش و فایل PDF فاکتور درج گردد.",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 16.sp
+                            )
+                        }
+                        Switch(
+                            checked = showDigitalStamp,
+                            onCheckedChange = { viewModel.formShowDigitalStamp.value = it }
+                        )
+                    }
                 }
             }
 
@@ -740,6 +806,49 @@ fun AddItemDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Text(
+                    "دستمزدهای پیشنهادی برق‌کشی (جهت انتخاب لمس کنید):",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val suggestions = listOf(
+                        Pair("سیم‌کشی کامل واحد مسکونی (مترمربع)", "45000"),
+                        Pair("نصب کلید و پریز (عدد)", "35000"),
+                        Pair("نصب هالوژن و نور مخفی (عدد)", "50000"),
+                        Pair("نصب جعبه فیوز و مینیاتوری", "450000"),
+                        Pair("نصب لوستر و چراغ سقفی (عدد)", "150000"),
+                        Pair("سیم‌کشی تلفن، آیفون و آنتن (واحد)", "120000"),
+                        Pair("داکت‌کشی کابل‌های برق (متر)", "30000"),
+                        Pair("رفع اتصالی و عیب‌یابی برق ساختمان", "350000")
+                    )
+                    suggestions.forEach { (name, price) ->
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable {
+                                itemName = name
+                                itemPrice = price
+                            }
+                        ) {
+                            Text(
+                                text = name,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1009,6 +1118,61 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                 }
                             }
 
+                            // Bank Details Display
+                            if (invoice.bankCardNumber.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFFF0F4F8), RoundedCornerShape(4.dp))
+                                        .border(0.5.dp, Color(0xFFADC4DC), RoundedCornerShape(4.dp))
+                                        .padding(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("اطلاعات حساب بانکی جهت تسویه:", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color(0xFF1B4965))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(
+                                                onClick = {
+                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    val clip = ClipData.newPlainText("Card Number", invoice.bankCardNumber)
+                                                    clipboard.setPrimaryClip(clip)
+                                                    Toast.makeText(context, "شماره کارت کپی شد!", Toast.LENGTH_SHORT).show()
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(24.dp)
+                                            ) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = "کپی کارت", modifier = Modifier.size(12.dp), tint = Color(0xFF1B4965))
+                                                Spacer(Modifier.width(2.dp))
+                                                Text("کپی کارت", fontSize = 9.sp, color = Color(0xFF1B4965))
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        Column {
+                                            Text("شماره کارت:", fontSize = 8.sp, color = Color.Gray)
+                                            Text(invoice.bankCardNumber.chunked(4).joinToString("-").toPersianDigits(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                        }
+                                        if (invoice.bankOwnerName.isNotEmpty()) {
+                                            Column {
+                                                Text("صاحب حساب:", fontSize = 8.sp, color = Color.Gray)
+                                                Text(invoice.bankOwnerName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                            }
+                                        }
+                                    }
+                                    if (invoice.bankSheba.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Column {
+                                            Text("شماره شبا (IR):", fontSize = 8.sp, color = Color.Gray)
+                                            Text(invoice.bankSheba.toPersianDigits(), fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                                        }
+                                    }
+                                }
+                            }
+
                             // Notes display
                             if (invoice.notes.isNotEmpty()) {
                                 Column(
@@ -1028,11 +1192,23 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 32.dp, bottom = 16.dp),
-                                horizontalArrangement = Arrangement.SpaceAround
+                                    .padding(top = 16.dp, bottom = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceAround,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("مهر و امضای فروشنده", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
-                                Text("مهر و امضای خریدار", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (invoice.showDigitalStamp) {
+                                        DigitalStamp()
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                    } else {
+                                        Spacer(modifier = Modifier.height(40.dp))
+                                    }
+                                    Text("مهر و امضای فروشنده", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Spacer(modifier = Modifier.height(if (invoice.showDigitalStamp) 88.dp else 40.dp))
+                                    Text("مهر و امضای خریدار", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                                }
                             }
                         }
                     }
@@ -1167,6 +1343,10 @@ fun SettingsScreen(viewModel: InvoiceViewModel) {
     var sellerPhone by remember { mutableStateOf(viewModel.settingsManager.sellerPhone) }
     var sellerAddress by remember { mutableStateOf(viewModel.settingsManager.sellerAddress) }
     var defaultTax by remember { mutableStateOf(viewModel.settingsManager.defaultTax.toInt().toString()) }
+    var bankCardNumber by remember { mutableStateOf(viewModel.settingsManager.bankCardNumber) }
+    var bankSheba by remember { mutableStateOf(viewModel.settingsManager.bankSheba) }
+    var bankOwnerName by remember { mutableStateOf(viewModel.settingsManager.bankOwnerName) }
+    var showDigitalStamp by remember { mutableStateOf(viewModel.settingsManager.showDigitalStamp) }
 
     Scaffold(
         topBar = {
@@ -1190,11 +1370,12 @@ fun SettingsScreen(viewModel: InvoiceViewModel) {
         ) {
             Text(
                 "مشخصاتی که در این بخش وارد می‌کنید به صورت خودکار روی تمامی فاکتورهای جدید اعمال خواهند شد تا نیازی به تایپ مجدد نداشته باشید.",
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                lineHeight = 22.sp
+                lineHeight = 20.sp
             )
 
+            SectionHeader("اطلاعات فروشنده")
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -1239,7 +1420,71 @@ fun SettingsScreen(viewModel: InvoiceViewModel) {
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            SectionHeader("اطلاعات حساب بانکی و تسویه")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    OutlinedTextField(
+                        value = bankCardNumber,
+                        onValueChange = { bankCardNumber = it },
+                        label = { Text("شماره کارت بانکی پیش‌فرض") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = bankSheba,
+                        onValueChange = { bankSheba = it },
+                        label = { Text("شماره شبا (مثال: IR۰۱۲۰۰...)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = bankOwnerName,
+                        onValueChange = { bankOwnerName = it },
+                        label = { Text("نام صاحب حساب / کارت") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            SectionHeader("مهر و امضای دیجیتال")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("درج مهر در فاکتور چاپی", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            "مهر دیجیتال خدمات برق امین شیراوند به طور خودکار در پایین پیش‌نمایش و فایل PDF فاکتور درج گردد.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 16.sp
+                        )
+                    }
+                    Switch(
+                        checked = showDigitalStamp,
+                        onCheckedChange = { showDigitalStamp = it }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = {
@@ -1247,6 +1492,10 @@ fun SettingsScreen(viewModel: InvoiceViewModel) {
                     viewModel.settingsManager.sellerPhone = sellerPhone
                     viewModel.settingsManager.sellerAddress = sellerAddress
                     viewModel.settingsManager.defaultTax = defaultTax.toFloatOrNull() ?: 0f
+                    viewModel.settingsManager.bankCardNumber = bankCardNumber
+                    viewModel.settingsManager.bankSheba = bankSheba
+                    viewModel.settingsManager.bankOwnerName = bankOwnerName
+                    viewModel.settingsManager.showDigitalStamp = showDigitalStamp
                     Toast.makeText(context, "تنظیمات با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
                     viewModel.navigateTo(Screen.List)
                 },
@@ -1272,4 +1521,55 @@ fun SectionHeader(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(vertical = 4.dp)
     )
+}
+
+@Composable
+fun DigitalStamp() {
+    Box(
+        modifier = Modifier
+            .size(width = 110.dp, height = 80.dp)
+            .graphicsLayer(rotationZ = -6f)
+            .border(2.dp, Color(0xFF023E8A), RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Text(
+                "خدمات برق ساختمان",
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF023E8A)
+            )
+            
+            Divider(color = Color(0xFF023E8A).copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 2.dp))
+            
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "امـیـن شـیـراونـد",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF023E8A)
+                )
+                Text(
+                    "« تــایــیــد شــد »",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF023E8A)
+                )
+            }
+            
+            Divider(color = Color(0xFF023E8A).copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 2.dp))
+            
+            Text(
+                "تلفن: ۰۹۱۹۶۶۲۱۶۹۰",
+                fontSize = 7.sp,
+                color = Color(0xFF023E8A),
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
 }

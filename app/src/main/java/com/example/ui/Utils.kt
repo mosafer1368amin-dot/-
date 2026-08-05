@@ -176,13 +176,47 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     justify-content: space-between;
                     margin-top: 30px;
                     padding: 0 40px;
+                    align-items: flex-end;
                 }
                 .signature-box {
                     text-align: center;
-                    width: 150px;
+                    width: 160px;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                }
+                .signature-line {
                     border-top: 1px solid #333;
+                    width: 100%;
+                    margin-top: 10px;
                     padding-top: 5px;
-                    margin-top: 40px;
+                }
+                .digital-stamp {
+                    display: inline-block;
+                    border: 2px solid #023e8a;
+                    border-radius: 10px;
+                    padding: 6px;
+                    width: 130px;
+                    text-align: center;
+                    color: #023e8a;
+                    font-size: 8px;
+                    font-weight: bold;
+                    transform: rotate(-6deg);
+                    background-color: transparent;
+                    margin-bottom: 10px;
+                }
+                .digital-stamp-line {
+                    border-top: 1px solid rgba(2, 62, 138, 0.4);
+                    margin: 3px 0;
+                }
+                .digital-stamp-name {
+                    font-size: 10px;
+                    font-weight: 900;
+                }
+                .digital-stamp-approved {
+                    font-size: 9px;
+                    letter-spacing: 1px;
+                    margin: 2px 0;
                 }
             </style>
         </head>
@@ -258,15 +292,45 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     </tr>
                 </table>
 
+                ${if (invoice.bankCardNumber.isNotEmpty()) """
+                <div class="section-title">اطلاعات حساب بانکی جهت تسویه</div>
+                <table class="meta-table">
+                    <tr>
+                        <td width="50%"><strong>شماره کارت:</strong> ${invoice.bankCardNumber.chunked(4).joinToString("-").toPersianDigits()}</td>
+                        <td width="50%"><strong>نام صاحب حساب:</strong> ${invoice.bankOwnerName.ifEmpty { "---" }}</td>
+                    </tr>
+                    ${if (invoice.bankSheba.isNotEmpty()) """
+                    <tr>
+                        <td colspan="2"><strong>شماره شبا (IR):</strong> ${invoice.bankSheba.toPersianDigits()}</td>
+                    </tr>
+                    """ else ""}
+                </table>
+                """ else ""}
+
                 ${if (invoice.notes.isNotEmpty()) """
                 <div class="notes-box">
-                    <strong>توضیحات:</strong> ${invoice.notes}
+                    <strong>توضیحات فاکتور:</strong> ${invoice.notes}
                 </div>
                 """ else ""}
 
                 <div class="signature-section">
-                    <div class="signature-box">مهر و امضای فروشنده</div>
-                    <div class="signature-box">مهر و امضای خریدار</div>
+                    <div class="signature-box">
+                        ${if (invoice.showDigitalStamp) """
+                        <div class="digital-stamp">
+                            <div>خدمات برق ساختمان</div>
+                            <div class="digital-stamp-line"></div>
+                            <div class="digital-stamp-name">امین شیراوند</div>
+                            <div class="digital-stamp-approved">« تایید شد »</div>
+                            <div class="digital-stamp-line"></div>
+                            <div>تلفن: ۰۹۱۹۶۶۲۱۶۹۰</div>
+                        </div>
+                        """ else ""}
+                        <div class="signature-line">مهر و امضای فروشنده</div>
+                    </div>
+                    <div class="signature-box">
+                        <div style="height: ${if (invoice.showDigitalStamp) "110px" else "40px"};"></div>
+                        <div class="signature-line">مهر و امضای خریدار</div>
+                    </div>
                 </div>
 
                 <div class="footer">
