@@ -82,8 +82,9 @@ fun generateInvoiceHtml(invoice: Invoice): String {
             <style>
                 body {
                     font-family: 'Tahoma', 'Segoe UI', Arial, sans-serif;
-                    font-size: 11px;
-                    color: #333;
+                    font-size: 13px;
+                    color: #000000;
+                    font-weight: bold;
                     margin: 0;
                     padding: 20px;
                     background-color: #ffffff;
@@ -91,7 +92,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 .invoice-box {
                     max-width: 800px;
                     margin: auto;
-                    border: 1px solid #1B365D;
+                    border: 2px solid #1B365D;
                     padding: 20px;
                     border-radius: 4px;
                 }
@@ -101,11 +102,11 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     margin-bottom: 20px;
                 }
                 .header-title {
-                    font-size: 18px;
-                    font-weight: bold;
+                    font-size: 20px;
+                    font-weight: 900;
                     color: #1B365D;
                     text-align: center;
-                    border: 2px solid #1B365D;
+                    border: 3px solid #1B365D;
                     padding: 10px;
                     border-radius: 4px;
                 }
@@ -115,18 +116,21 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     border-collapse: collapse;
                 }
                 .meta-table td {
-                    padding: 4px 8px;
-                    border: 1px solid #ddd;
+                    padding: 6px 10px;
+                    border: 1px solid #a0a0a0;
+                    font-size: 13px;
+                    color: #000000;
+                    font-weight: bold;
                 }
                 .section-title {
                     background-color: #1B365D;
                     color: white;
-                    font-weight: bold;
-                    padding: 6px 10px;
+                    font-weight: 900;
+                    padding: 8px 12px;
                     margin-top: 15px;
                     margin-bottom: 8px;
                     border-radius: 3px;
-                    font-size: 11px;
+                    font-size: 14px;
                 }
                 .items-table {
                     width: 100%;
@@ -135,16 +139,20 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     margin-bottom: 20px;
                 }
                 .items-table th {
-                    background-color: #f2f2f2;
+                    background-color: #e6e6e6;
                     color: #1B365D;
-                    border: 1px solid #1B365D;
-                    padding: 8px;
-                    font-weight: bold;
+                    border: 2px solid #1B365D;
+                    padding: 10px;
+                    font-weight: 900;
+                    font-size: 13px;
                     text-align: center;
                 }
                 .items-table td {
-                    border: 1px solid #ddd;
-                    padding: 8px;
+                    border: 1px solid #888888;
+                    padding: 10px;
+                    font-weight: bold;
+                    font-size: 13px;
+                    color: #000000;
                     text-align: center;
                 }
                 .text-right {
@@ -157,19 +165,25 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     margin-top: 10px;
                 }
                 .summary-table td {
-                    padding: 6px 8px;
-                    border: 1px solid #1B365D;
+                    padding: 8px 10px;
+                    border: 2px solid #1B365D;
+                    font-size: 13px;
+                    font-weight: bold;
+                    color: #000000;
                 }
                 .summary-table .bold {
-                    font-weight: bold;
-                    background-color: #f2f2f2;
+                    font-weight: 900;
+                    background-color: #e6e6e6;
                     color: #1B365D;
                 }
                 .notes-box {
-                    border: 1px dashed #bbb;
-                    padding: 10px;
+                    border: 2px dashed #666;
+                    padding: 12px;
                     margin-top: 20px;
                     border-radius: 4px;
+                    font-size: 13px;
+                    font-weight: bold;
+                    color: #000000;
                     background-color: #fcfcfc;
                 }
                 .footer {
