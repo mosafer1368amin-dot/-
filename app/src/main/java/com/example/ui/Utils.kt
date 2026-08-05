@@ -1,11 +1,20 @@
 package com.example.ui
 
 import android.content.Context
+import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAdapterHelper
 import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import com.example.data.Invoice
+import java.io.File
 import java.text.DecimalFormat
 import java.util.Locale
 
@@ -341,3 +350,105 @@ fun generateInvoiceHtml(invoice: Invoice): String {
         </html>
     """.trimIndent()
 }
+
+fun shareInvoicePdf(context: Context, invoice: Invoice) {
+    val jobName = "Invoice_${invoice.invoiceNumber}"
+    val webView = WebView(context)
+    webView.webViewClient = object : WebViewClient() {
+        override fun onPageFinished(view: WebView?, url: String?) {
+            try {
+                val cacheDir = context.cacheDir
+                val pdfFile = File(cacheDir, "Invoice_${invoice.invoiceNumber}.pdf")
+                if (pdfFile.exists()) {
+                    pdfFile.delete()
+                }
+
+                val printAdapter = webView.createPrintDocumentAdapter(jobName)
+                val printAttributes = PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setResolution(PrintAttributes.Resolution("pdf", "pdf", 600, 600))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+
+                val descriptor = ParcelFileDescriptor.open(
+                    pdfFile,
+                    ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
+                )
+
+                printAdapter.onStart()
+                PrintAdapterHelper.layout(
+                    adapter = printAdapter,
+                    oldAttributes = null,
+                    newAttributes = printAttributes,
+                    cancellationSignal = null,
+                    onFinished = { info, changed ->
+                        PrintAdapterHelper.write(
+                            adapter = printAdapter,
+                            pages = arrayOf(PageRange.ALL_PAGES),
+                            destination = descriptor,
+                            cancellationSignal = null,
+                            onFinished = { pages ->
+                                try {
+                                    printAdapter.onFinish()
+                                    descriptor.close()
+
+                                    // Share the generated file
+                                    val authority = "${context.packageName}.fileprovider"
+                                    val uri = FileProvider.getUriForFile(context, authority, pdfFile)
+
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/pdf"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        putExtra(Intent.EXTRA_SUBJECT, "فاکتور شماره ${invoice.invoiceNumber}")
+                                        putExtra(Intent.EXTRA_TEXT, "فاکتور صادر شده برای ${invoice.customerName}")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+
+                                    val chooser = Intent.createChooser(intent, "اشتراک‌گذاری فاکتور").apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(chooser)
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                    Toast.makeText(context, "خطا در اشتراک‌گذاری: ${e.message}", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            onFailed = { error ->
+                                printAdapter.onFinish()
+                                try {
+                                    descriptor.close()
+                                } catch (e: Exception) {}
+                                Toast.makeText(context, "خطا در نوشتن فایل فاکتور: $error", Toast.LENGTH_LONG).show()
+                            },
+                            onCancelled = {
+                                printAdapter.onFinish()
+                                try {
+                                    descriptor.close()
+                                } catch (e: Exception) {}
+                            }
+                        )
+                    },
+                    onFailed = { error ->
+                        printAdapter.onFinish()
+                        try {
+                            descriptor.close()
+                        } catch (e: Exception) {}
+                        Toast.makeText(context, "خطا در ایجاد ساختار فاکتور: $error", Toast.LENGTH_LONG).show()
+                    },
+                    onCancelled = {
+                        printAdapter.onFinish()
+                        try {
+                            descriptor.close()
+                        } catch (e: Exception) {}
+                    }
+                )
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Toast.makeText(context, "خطا در آماده‌سازی فاکتور: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice), "text/html", "UTF-8", null)
+}
+

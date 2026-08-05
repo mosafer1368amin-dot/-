@@ -49,6 +49,7 @@ import com.example.ui.Screen
 import com.example.ui.formatAmount
 import com.example.ui.formatAmountNoCurrency
 import com.example.ui.printInvoice
+import com.example.ui.shareInvoicePdf
 import com.example.ui.toPersianDigits
 
 @Composable
@@ -198,7 +199,8 @@ fun ListScreen(viewModel: InvoiceViewModel) {
                             invoice = invoice,
                             onClick = { viewModel.navigateTo(Screen.Detail(invoice.id)) },
                             onDelete = { showDeleteConfirmDialog = invoice },
-                            onPrint = { printInvoice(context, invoice) }
+                            onPrint = { printInvoice(context, invoice) },
+                            onShare = { shareInvoicePdf(context, invoice) }
                         )
                     }
                 }
@@ -236,7 +238,8 @@ fun InvoiceListItemCard(
     invoice: Invoice,
     onClick: () -> Unit,
     onDelete: () -> Unit,
-    onPrint: () -> Unit
+    onPrint: () -> Unit,
+    onShare: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -292,6 +295,19 @@ fun InvoiceListItemCard(
 
                 // Action shortcuts
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(
+                        onClick = onShare,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "اشتراک PDF",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onPrint,
                         colors = IconButtonDefaults.iconButtonColors(
@@ -352,6 +368,17 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
     val showDigitalStamp by viewModel.formShowDigitalStamp.collectAsStateWithLifecycle()
 
     var showAddItemDialog by remember { mutableStateOf(false) }
+    var showShamsiDatePicker by remember { mutableStateOf(false) }
+
+    if (showShamsiDatePicker) {
+        ShamsiDatePickerDialog(
+            initialDateStr = date,
+            onDateSelected = { selectedDate ->
+                viewModel.formDate.value = selectedDate
+            },
+            onDismissRequest = { showShamsiDatePicker = false }
+        )
+    }
 
     // Computations
     val subtotal = items.sumOf { it.totalPrice }
@@ -415,13 +442,29 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedTextField(
-                            value = date,
-                            onValueChange = { viewModel.formDate.value = it },
-                            label = { Text("تاریخ") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = date,
+                                onValueChange = { },
+                                label = { Text("تاریخ") },
+                                singleLine = true,
+                                readOnly = true,
+                                trailingIcon = {
+                                    IconButton(onClick = { showShamsiDatePicker = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.DateRange,
+                                            contentDescription = "انتخاب تاریخ"
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { showShamsiDatePicker = true }
+                            )
+                        }
                     }
                 }
             }
@@ -612,7 +655,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        "موجودی: ${item.quantity.toString().toPersianDigits()} × ${item.unitPrice.formatAmount()}",
+                                        "تعداد/مقدار: ${item.quantity.toString().toPersianDigits()} × ${item.unitPrice.formatAmount()}",
                                         fontSize = 12.sp,
                                         color = Color.Gray
                                     )
@@ -676,6 +719,18 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    if (discountVal > 0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("جمع پس از تخفیف:", fontSize = 13.sp, color = Color.Gray)
+                            Text((subtotal - discountVal).coerceAtLeast(0.0).formatAmount(), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                        }
+                    }
+
                     // Tax Input
                     OutlinedTextField(
                         value = taxPercent,
@@ -685,6 +740,18 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (taxPercentVal > 0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("مبلغ مالیات ارزش افزوده (${taxPercentVal.toString().toPersianDigits()}%):", fontSize = 13.sp, color = Color.Gray)
+                            Text(taxAmount.formatAmount(), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                        }
+                    }
 
                     Divider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -872,6 +939,41 @@ fun AddItemDialog(
                     )
                 }
 
+                // Auto-calculation of item total price inside the dialog
+                val qtyVal = itemQty.toDoubleOrNull() ?: 0.0
+                val priceVal = itemPrice.toDoubleOrNull() ?: 0.0
+                val rowTotal = qtyVal * priceVal
+                if (rowTotal > 0.0) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "محاسبه قیمت کل ردیف:",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = rowTotal.formatAmount(),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -1026,7 +1128,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                 addressVal = invoice.customerAddress
                             )
 
-                            // Table Header
+                            // Table Header & Rows (Unified continuous grid style)
                             Column {
                                 Text(
                                     "مشخصات کالا یا خدمات معامله",
@@ -1035,58 +1137,79 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(bottom = 6.dp)
                                 )
-                                Row(
+                                Column(
                                     modifier = Modifier
-                                        .background(Color(0xFFF2F2F2))
-                                        .border(0.5.dp, Color.Gray)
                                         .fillMaxWidth()
-                                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .border(1.dp, Color.Gray, RoundedCornerShape(4.dp))
                                 ) {
-                                    Text("شرح کالا یا خدمات", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(2f))
-                                    Text("تعداد", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(0.8f), textAlign = TextAlign.Center)
-                                    Text("قیمت واحد", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-                                    Text("قیمت کل", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center)
-                                }
-
-                                // Table Rows
-                                invoice.items.forEachIndexed { index, item ->
+                                    // Header Row
                                     Row(
                                         modifier = Modifier
-                                            .border(0.5.dp, Color.LightGray)
+                                            .background(Color(0xFFF2F5F9))
                                             .fillMaxWidth()
-                                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                            .height(IntrinsicSize.Min),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "${(index + 1).toString().toPersianDigits()}- ${item.name}",
-                                            fontSize = 11.sp,
-                                            color = Color.Black,
-                                            modifier = Modifier.weight(2f)
-                                        )
-                                        Text(
-                                            item.quantity.toString().toPersianDigits(),
-                                            fontSize = 11.sp,
-                                            color = Color.Black,
-                                            modifier = Modifier.weight(0.8f),
-                                            textAlign = TextAlign.Center
-                                        )
-                                        Text(
-                                            item.unitPrice.formatAmountNoCurrency(),
-                                            fontSize = 11.sp,
-                                            color = Color.Black,
-                                            modifier = Modifier.weight(1.2f),
-                                            textAlign = TextAlign.Center
-                                        )
-                                        Text(
-                                            item.totalPrice.formatAmountNoCurrency(),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Black,
-                                            modifier = Modifier.weight(1.5f),
-                                            textAlign = TextAlign.Center
-                                        )
+                                        Text("ردیف", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black, modifier = Modifier.weight(0.5f).padding(vertical = 8.dp, horizontal = 2.dp), textAlign = TextAlign.Center)
+                                        Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Gray))
+                                        Text("شرح کالا یا خدمات", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black, modifier = Modifier.weight(2f).padding(vertical = 8.dp, horizontal = 4.dp))
+                                        Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Gray))
+                                        Text("تعداد", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black, modifier = Modifier.weight(0.6f).padding(vertical = 8.dp, horizontal = 2.dp), textAlign = TextAlign.Center)
+                                        Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Gray))
+                                        Text("قیمت واحد", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black, modifier = Modifier.weight(1.1f).padding(vertical = 8.dp, horizontal = 2.dp), textAlign = TextAlign.Center)
+                                        Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.Gray))
+                                        Text("قیمت کل", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black, modifier = Modifier.weight(1.3f).padding(vertical = 8.dp, horizontal = 2.dp), textAlign = TextAlign.Center)
+                                    }
+
+                                    // Table Rows
+                                    invoice.items.forEachIndexed { index, item ->
+                                        Divider(color = Color.Gray, thickness = 1.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(IntrinsicSize.Min),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                (index + 1).toString().toPersianDigits(),
+                                                fontSize = 11.sp,
+                                                color = Color.Black,
+                                                modifier = Modifier.weight(0.5f).padding(vertical = 8.dp, horizontal = 2.dp),
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.LightGray))
+                                            Text(
+                                                item.name,
+                                                fontSize = 11.sp,
+                                                color = Color.Black,
+                                                modifier = Modifier.weight(2f).padding(vertical = 8.dp, horizontal = 4.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.LightGray))
+                                            Text(
+                                                item.quantity.toString().toPersianDigits(),
+                                                fontSize = 11.sp,
+                                                color = Color.Black,
+                                                modifier = Modifier.weight(0.6f).padding(vertical = 8.dp, horizontal = 2.dp),
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.LightGray))
+                                            Text(
+                                                item.unitPrice.formatAmountNoCurrency(),
+                                                fontSize = 11.sp,
+                                                color = Color.Black,
+                                                modifier = Modifier.weight(1.1f).padding(vertical = 8.dp, horizontal = 2.dp),
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.LightGray))
+                                            Text(
+                                                item.totalPrice.formatAmountNoCurrency(),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black,
+                                                modifier = Modifier.weight(1.3f).padding(vertical = 8.dp, horizontal = 2.dp),
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1252,28 +1375,44 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                 val shareIntent = Intent.createChooser(sendIntent, "ارسال فاکتور")
                                 context.startActivity(shareIntent)
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.9f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Icon(imageVector = Icons.Default.Share, contentDescription = "اشتراک‌گذاری", modifier = Modifier.size(18.dp))
-                                Text("اشتراک‌گذاری")
+                                Icon(imageVector = Icons.Default.Share, contentDescription = "ارسال متن", modifier = Modifier.size(14.dp))
+                                Text("ارسال متن", fontSize = 11.sp)
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { shareInvoicePdf(context, invoice) },
+                            modifier = Modifier.weight(1.1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Share, contentDescription = "اشتراک PDF", modifier = Modifier.size(14.dp))
+                                Text("اشتراک PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
                         Button(
                             onClick = { printInvoice(context, invoice) },
                             modifier = Modifier.weight(1.2f),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Icon(imageVector = Icons.Default.Print, contentDescription = "چاپ PDF", modifier = Modifier.size(18.dp))
-                                Text("چاپ / خروجی PDF", fontWeight = FontWeight.Bold)
+                                Icon(imageVector = Icons.Default.Print, contentDescription = "چاپ PDF", modifier = Modifier.size(14.dp))
+                                Text("چاپ / خروجی PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
