@@ -331,7 +331,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                             <div class="digital-stamp-name">امین شیراوند</div>
                             <div class="digital-stamp-approved">« تایید شد »</div>
                             <div class="digital-stamp-line"></div>
-                            <div>تلفن: ۰۹۱۹۶۶۲۱۶۹۰</div>
+                            <div>تلفن: ۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲</div>
                         </div>
                         """ else ""}
                         <div class="signature-line">مهر و امضای فروشنده</div>

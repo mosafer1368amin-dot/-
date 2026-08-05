@@ -39,7 +39,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                 if (list.isEmpty()) {
                     if (settingsManager.sellerName.isEmpty() || settingsManager.sellerName == "الکتریکی و سیم‌کشی آریا") {
                         settingsManager.sellerName = "خدمات برق ساختمان امین شیراوند"
-                        settingsManager.sellerPhone = "۰۹۱۹۶۶۲۱۶۹۰ - ۰۹۳۲۸۶۱۹۷۲"
+                        settingsManager.sellerPhone = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲"
                         settingsManager.sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر"
                         settingsManager.bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱"
                         settingsManager.bankSheba = "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
@@ -55,7 +55,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                         customerPhone = "۰۹۱۲۰۰۰۰۰۰۰",
                         customerAddress = "تهران، خیابان پاسداران، بوستان پنجم",
                         sellerName = "خدمات برق ساختمان امین شیراوند",
-                        sellerPhone = "۰۹۱۹۶۶۲۱۶۹۰ - ۰۹۳۲۸۶۱۹۷۲",
+                        sellerPhone = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲",
                         sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر",
                         bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱",
                         bankSheba = "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲",

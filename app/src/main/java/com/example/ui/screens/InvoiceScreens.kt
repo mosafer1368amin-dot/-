@@ -1704,7 +1704,7 @@ fun DigitalStamp() {
             Divider(color = Color(0xFF023E8A).copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 2.dp))
             
             Text(
-                "تلفن: ۰۹۱۹۶۶۲۱۶۹۰",
+                "تلفن: ۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲",
                 fontSize = 7.sp,
                 color = Color(0xFF023E8A),
                 fontWeight = FontWeight.Bold
