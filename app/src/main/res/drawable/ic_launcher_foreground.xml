@@ -1,0 +1,61 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Shadow / Base Layer -->
+    <path
+        android:pathData="M32,22 h44 c2.2,0 4,1.8 4,4 v56 c0,2.2 -1.8,4 -4,4 h-44 c-2.2,0 -4,-1.8 -4,-4 v-56 c0,-2.2 1.8,-4 4,-4 z"
+        android:fillColor="#15263F" />
+
+    <!-- Paper Sheet -->
+    <path
+        android:pathData="M34,20 h44 c2.2,0 4,1.8 4,4 v56 c0,2.2 -1.8,4 -4,4 h-44 c-2.2,0 -4,-1.8 -4,-4 v-56 c0,-2.2 1.8,-4 4,-4 z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Invoice Header Lines -->
+    <path
+        android:pathData="M42,32 h28"
+        android:strokeColor="#1B365D"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
+
+    <!-- Invoice Item Lines -->
+    <path
+        android:pathData="M42,44 h28"
+        android:strokeColor="#90A4AE"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <path
+        android:pathData="M42,54 h18"
+        android:strokeColor="#90A4AE"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <path
+        android:pathData="M42,64 h28"
+        android:strokeColor="#90A4AE"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- Blue Accented Banner at the bottom -->
+    <path
+        android:pathData="M34,70 h44 v6 c0,2.2 -1.8,4 -4,4 h-44 c-2.2,0 -4,-1.8 -4,-4 z"
+        android:fillColor="#1B365D" />
+
+    <!-- Decorative Gold Coin / Seal -->
+    <path
+        android:pathData="M68,60 A 8,8 0 1,1 68,76 A 8,8 0 1,1 68,60"
+        android:fillColor="#C5A059" />
+
+    <!-- Checkmark inside Seal -->
+    <path
+        android:pathData="M64,68 l3,3 l5,-5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+        
+</vector>

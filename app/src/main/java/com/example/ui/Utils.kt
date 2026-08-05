@@ -1,0 +1,279 @@
+package com.example.ui
+
+import android.content.Context
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import com.example.data.Invoice
+import java.text.DecimalFormat
+import java.util.Locale
+
+fun String.toPersianDigits(): String {
+    var result = this
+    val persianDigits = arrayOf("۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹")
+    for (i in 0..9) {
+        result = result.replace(i.toString(), persianDigits[i])
+    }
+    return result
+}
+
+fun Double.formatAmount(): String {
+    val formatter = DecimalFormat("#,###")
+    return formatter.format(this).toPersianDigits() + " تومان"
+}
+
+fun Double.formatAmountNoCurrency(): String {
+    val formatter = DecimalFormat("#,###")
+    return formatter.format(this).toPersianDigits()
+}
+
+fun printInvoice(context: Context, invoice: Invoice) {
+    val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+    val jobName = "Invoice_${invoice.invoiceNumber}"
+
+    // Create a WebView to load the HTML content
+    val webView = WebView(context)
+    webView.webViewClient = object : WebViewClient() {
+        override fun onPageFinished(view: WebView?, url: String?) {
+            // Print the document when loading is finished
+            val printAdapter = webView.createPrintDocumentAdapter(jobName)
+            printManager.print(
+                jobName,
+                printAdapter,
+                PrintAttributes.Builder().build()
+            )
+        }
+    }
+
+    // Load the custom styled RTL HTML
+    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice), "text/html", "UTF-8", null)
+}
+
+fun generateInvoiceHtml(invoice: Invoice): String {
+    val itemsRows = StringBuilder()
+    invoice.items.forEachIndexed { index, item ->
+        itemsRows.append("""
+            <tr>
+                <td>${(index + 1).toString().toPersianDigits()}</td>
+                <td class="text-right">${item.name}</td>
+                <td>${item.quantity.toString().toPersianDigits()}</td>
+                <td>${item.unitPrice.formatAmountNoCurrency()}</td>
+                <td>${item.totalPrice.formatAmountNoCurrency()}</td>
+            </tr>
+        """.trimIndent())
+    }
+
+    return """
+        <!DOCTYPE html>
+        <html dir="rtl" lang="fa">
+        <head>
+            <meta charset="utf-8">
+            <title>فاکتور فروش</title>
+            <style>
+                body {
+                    font-family: 'Tahoma', 'Segoe UI', Arial, sans-serif;
+                    font-size: 11px;
+                    color: #333;
+                    margin: 0;
+                    padding: 20px;
+                    background-color: #ffffff;
+                }
+                .invoice-box {
+                    max-width: 800px;
+                    margin: auto;
+                    border: 1px solid #1B365D;
+                    padding: 20px;
+                    border-radius: 4px;
+                }
+                .header-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-bottom: 20px;
+                }
+                .header-title {
+                    font-size: 18px;
+                    font-weight: bold;
+                    color: #1B365D;
+                    text-align: center;
+                    border: 2px solid #1B365D;
+                    padding: 10px;
+                    border-radius: 4px;
+                }
+                .meta-table {
+                    width: 100%;
+                    margin-bottom: 15px;
+                    border-collapse: collapse;
+                }
+                .meta-table td {
+                    padding: 4px 8px;
+                    border: 1px solid #ddd;
+                }
+                .section-title {
+                    background-color: #1B365D;
+                    color: white;
+                    font-weight: bold;
+                    padding: 6px 10px;
+                    margin-top: 15px;
+                    margin-bottom: 8px;
+                    border-radius: 3px;
+                    font-size: 11px;
+                }
+                .items-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-top: 10px;
+                    margin-bottom: 20px;
+                }
+                .items-table th {
+                    background-color: #f2f2f2;
+                    color: #1B365D;
+                    border: 1px solid #1B365D;
+                    padding: 8px;
+                    font-weight: bold;
+                    text-align: center;
+                }
+                .items-table td {
+                    border: 1px solid #ddd;
+                    padding: 8px;
+                    text-align: center;
+                }
+                .text-right {
+                    text-align: right !important;
+                }
+                .summary-table {
+                    width: 40%;
+                    margin-right: auto;
+                    border-collapse: collapse;
+                    margin-top: 10px;
+                }
+                .summary-table td {
+                    padding: 6px 8px;
+                    border: 1px solid #1B365D;
+                }
+                .summary-table .bold {
+                    font-weight: bold;
+                    background-color: #f2f2f2;
+                    color: #1B365D;
+                }
+                .notes-box {
+                    border: 1px dashed #bbb;
+                    padding: 10px;
+                    margin-top: 20px;
+                    border-radius: 4px;
+                    background-color: #fcfcfc;
+                }
+                .footer {
+                    margin-top: 40px;
+                    text-align: center;
+                    font-size: 9px;
+                    color: #777;
+                    border-top: 1px solid #eee;
+                    padding-top: 10px;
+                }
+                .signature-section {
+                    display: flex;
+                    justify-content: space-between;
+                    margin-top: 30px;
+                    padding: 0 40px;
+                }
+                .signature-box {
+                    text-align: center;
+                    width: 150px;
+                    border-top: 1px solid #333;
+                    padding-top: 5px;
+                    margin-top: 40px;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="invoice-box">
+                <table class="header-table">
+                    <tr>
+                        <td width="30%">
+                            <strong>تاریخ:</strong> ${invoice.date}<br>
+                            <strong>شماره فاکتور:</strong> ${invoice.invoiceNumber.toPersianDigits()}
+                        </td>
+                        <td width="40%" class="header-title">فاکتور فروش کالا و خدمات</td>
+                        <td width="30%" style="text-align: left;">
+                            <strong>فاکتور ساز همراه</strong>
+                        </td>
+                    </tr>
+                </table>
+
+                <div class="section-title">مشخصات فروشنده</div>
+                <table class="meta-table">
+                    <tr>
+                        <td width="50%"><strong>نام فروشگاه/فروشنده:</strong> ${invoice.sellerName.ifEmpty { "---" }}</td>
+                        <td width="50%"><strong>شماره تماس:</strong> ${invoice.sellerPhone.toPersianDigits().ifEmpty { "---" }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2"><strong>نشانی فروشنده:</strong> ${invoice.sellerAddress.ifEmpty { "---" }}</td>
+                    </tr>
+                </table>
+
+                <div class="section-title">مشخصات خریدار</div>
+                <table class="meta-table">
+                    <tr>
+                        <td width="50%"><strong>نام خریدار:</strong> ${invoice.customerName.ifEmpty { "---" }}</td>
+                        <td width="50%"><strong>شماره تماس:</strong> ${invoice.customerPhone.toPersianDigits().ifEmpty { "---" }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2"><strong>نشانی خریدار:</strong> ${invoice.customerAddress.ifEmpty { "---" }}</td>
+                    </tr>
+                </table>
+
+                <div class="section-title">مشخصات کالا یا خدمات مورد معامله</div>
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th width="8%">ردیف</th>
+                            <th width="47%">شرح کالا یا خدمات</th>
+                            <th width="10%">تعداد</th>
+                            <th width="15%">قیمت واحد (ریال)</th>
+                            <th width="20%">قیمت کل (ریال)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        $itemsRows
+                    </tbody>
+                </table>
+
+                <table class="summary-table">
+                    <tr>
+                        <td class="bold">جمع کل اقلام:</td>
+                        <td>${invoice.subtotal.formatAmountNoCurrency()}</td>
+                    </tr>
+                    <tr>
+                        <td class="bold">تخفیف:</td>
+                        <td>${invoice.discount.formatAmountNoCurrency()}</td>
+                    </tr>
+                    <tr>
+                        <td class="bold">مالیات (${invoice.taxPercent.toString().toPersianDigits()}%):</td>
+                        <td>${invoice.taxAmount.formatAmountNoCurrency()}</td>
+                    </tr>
+                    <tr style="font-size: 12px; font-weight: bold; background-color: #eaf2ff;">
+                        <td class="bold">مبلغ قابل پرداخت:</td>
+                        <td><strong>${invoice.grandTotal.formatAmountNoCurrency()}</strong></td>
+                    </tr>
+                </table>
+
+                ${if (invoice.notes.isNotEmpty()) """
+                <div class="notes-box">
+                    <strong>توضیحات:</strong> ${invoice.notes}
+                </div>
+                """ else ""}
+
+                <div class="signature-section">
+                    <div class="signature-box">مهر و امضای فروشنده</div>
+                    <div class="signature-box">مهر و امضای خریدار</div>
+                </div>
+
+                <div class="footer">
+                    صادر شده توسط اپلیکیشن فاکتور ساز همراه - با تشکر از خرید شما
+                </div>
+            </div>
+        </body>
+        </html>
+    """.trimIndent()
+}

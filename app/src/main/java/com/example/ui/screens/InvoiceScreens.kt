@@ -1,0 +1,1275 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.Invoice
+import com.example.data.InvoiceItem
+import com.example.ui.InvoiceViewModel
+import com.example.ui.Screen
+import com.example.ui.formatAmount
+import com.example.ui.formatAmountNoCurrency
+import com.example.ui.printInvoice
+import com.example.ui.toPersianDigits
+
+@Composable
+fun InvoiceAppMain(viewModel: InvoiceViewModel) {
+    // Force Right-to-Left layout direction for Persian support
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
+
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            when (val screen = currentScreen) {
+                is Screen.List -> ListScreen(viewModel)
+                is Screen.Settings -> SettingsScreen(viewModel)
+                is Screen.AddEdit -> AddEditScreen(viewModel, screen.invoiceId)
+                is Screen.Detail -> DetailScreen(viewModel, screen.invoiceId)
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------------
+// 1. LIST SCREEN (صفحه لیست فاکتورها)
+// ----------------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ListScreen(viewModel: InvoiceViewModel) {
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val invoices by viewModel.filteredInvoices.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var showDeleteConfirmDialog by remember { mutableStateOf<Invoice?>(null) }
+
+    Scaffold(
+        modifier = Modifier.testTag("invoice_list_screen"),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "فاکتور ساز همراه",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                actions = {
+                    IconButton(
+                        onClick = { viewModel.navigateTo(Screen.Settings) },
+                        modifier = Modifier.testTag("settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "تنظیمات",
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { viewModel.navigateTo(Screen.AddEdit(null)) },
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                modifier = Modifier.testTag("add_invoice_fab")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = "فاکتور جدید")
+                    Text("فاکتور جدید", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Search Bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { viewModel.searchQuery.value = it },
+                placeholder = { Text("جستجو بر اساس نام خریدار یا شماره فاکتور...") },
+                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = "جستجو") },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.searchQuery.value = "" }) {
+                            Icon(imageVector = Icons.Default.Clear, contentDescription = "پاک کردن")
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("search_bar"),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            if (invoices.isEmpty()) {
+                // Empty State
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Description,
+                            contentDescription = "بدون فاکتور",
+                            modifier = Modifier.size(80.dp),
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                        )
+                        Text(
+                            "هیچ فاکتوری ثبت نشده است",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        )
+                        Text(
+                            "برای شروع، دکمه «فاکتور جدید» را لمس کنید.",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                // Invoices List
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(invoices, key = { it.id }) { invoice ->
+                        InvoiceListItemCard(
+                            invoice = invoice,
+                            onClick = { viewModel.navigateTo(Screen.Detail(invoice.id)) },
+                            onDelete = { showDeleteConfirmDialog = invoice },
+                            onPrint = { printInvoice(context, invoice) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Delete Confirmation Dialog
+    if (showDeleteConfirmDialog != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmDialog?.let { viewModel.deleteInvoice(it) }
+                        showDeleteConfirmDialog = null
+                    }
+                ) {
+                    Text("بله، حذف شود", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmDialog = null }) {
+                    Text("انصراف")
+                }
+            },
+            title = { Text("حذف فاکتور", fontWeight = FontWeight.Bold) },
+            text = { Text("آیا از حذف فاکتور شماره ${showDeleteConfirmDialog?.invoiceNumber?.toPersianDigits()} به نام ${showDeleteConfirmDialog?.customerName} اطمینان دارید؟ این عملیات غیرقابل بازگشت است.") }
+        )
+    }
+}
+
+@Composable
+fun InvoiceListItemCard(
+    invoice: Invoice,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    onPrint: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("invoice_item_card_${invoice.id}"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    invoice.customerName,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    invoice.grandTotal.formatAmount(),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("شماره:", fontSize = 12.sp, color = Color.Gray)
+                        Text(invoice.invoiceNumber.toPersianDigits(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("تاریخ:", fontSize = 12.sp, color = Color.Gray)
+                        Text(invoice.date.toPersianDigits(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+
+                // Action shortcuts
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(
+                        onClick = onPrint,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Print,
+                            contentDescription = "چاپ",
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "حذف",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------------
+// 2. ADD / EDIT SCREEN (صفحه ثبت و ویرایش فاکتور)
+// ----------------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
+    val context = LocalContext.current
+
+    // Observe form states
+    val formId by viewModel.formId.collectAsStateWithLifecycle()
+    val invoiceNumber by viewModel.formInvoiceNumber.collectAsStateWithLifecycle()
+    val date by viewModel.formDate.collectAsStateWithLifecycle()
+    val customerName by viewModel.formCustomerName.collectAsStateWithLifecycle()
+    val customerPhone by viewModel.formCustomerPhone.collectAsStateWithLifecycle()
+    val customerAddress by viewModel.formCustomerAddress.collectAsStateWithLifecycle()
+    val sellerName by viewModel.formSellerName.collectAsStateWithLifecycle()
+    val sellerPhone by viewModel.formSellerPhone.collectAsStateWithLifecycle()
+    val sellerAddress by viewModel.formSellerAddress.collectAsStateWithLifecycle()
+    val items by viewModel.formItems.collectAsStateWithLifecycle()
+    val discount by viewModel.formDiscount.collectAsStateWithLifecycle()
+    val taxPercent by viewModel.formTaxPercent.collectAsStateWithLifecycle()
+    val notes by viewModel.formNotes.collectAsStateWithLifecycle()
+
+    var showAddItemDialog by remember { mutableStateOf(false) }
+
+    // Computations
+    val subtotal = items.sumOf { it.totalPrice }
+    val discountVal = discount.toDoubleOrNull() ?: 0.0
+    val taxPercentVal = taxPercent.toDoubleOrNull() ?: 0.0
+    val taxAmount = (subtotal - discountVal).coerceAtLeast(0.0) * (taxPercentVal / 100.0)
+    val grandTotal = (subtotal - discountVal).coerceAtLeast(0.0) + taxAmount
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (invoiceId == null) "صدور فاکتور جدید" else "ویرایش فاکتور", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = { viewModel.navigateTo(Screen.List) }) {
+                        Icon(imageVector = Icons.Filled.ArrowBack, contentDescription = "بازگشت")
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = {
+                            if (customerName.trim().isEmpty()) {
+                                Toast.makeText(context, "لطفاً نام خریدار را وارد کنید", Toast.LENGTH_SHORT).show()
+                            } else {
+                                viewModel.saveInvoice()
+                            }
+                        },
+                        modifier = Modifier.testTag("save_invoice_button")
+                    ) {
+                        Text("ذخیره", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // General Info Block
+            SectionHeader(title = "اطلاعات عمومی فاکتور")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = invoiceNumber,
+                            onValueChange = { viewModel.formInvoiceNumber.value = it },
+                            label = { Text("شماره فاکتور") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = date,
+                            onValueChange = { viewModel.formDate.value = it },
+                            label = { Text("تاریخ") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Buyer Info Block
+            SectionHeader(title = "مشخصات خریدار")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customerName,
+                        onValueChange = { viewModel.formCustomerName.value = it },
+                        label = { Text("نام خریدار *") },
+                        singleLine = true,
+                        isError = customerName.isEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = customerPhone,
+                        onValueChange = { viewModel.formCustomerPhone.value = it },
+                        label = { Text("شماره تماس") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = customerAddress,
+                        onValueChange = { viewModel.formCustomerAddress.value = it },
+                        label = { Text("نشانی خریدار") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 2
+                    )
+                }
+            }
+
+            // Seller Info Block
+            SectionHeader(title = "مشخصات فروشنده")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = sellerName,
+                        onValueChange = { viewModel.formSellerName.value = it },
+                        label = { Text("نام فروشگاه/فروشنده") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = sellerPhone,
+                        onValueChange = { viewModel.formSellerPhone.value = it },
+                        label = { Text("شماره تماس فروشنده") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = sellerAddress,
+                        onValueChange = { viewModel.formSellerAddress.value = it },
+                        label = { Text("نشانی فروشنده") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 2
+                    )
+                }
+            }
+
+            // Items Block
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionHeader(title = "اقلام کالا و خدمات")
+                Button(
+                    onClick = { showAddItemDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                    modifier = Modifier.testTag("add_item_dialog_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "افزودن کالا")
+                        Text("افزودن ردیف", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    if (items.isEmpty()) {
+                        Text(
+                            "هیچ کالا یا خدماتی به این فاکتور اضافه نشده است. لطفاً دکمه «افزودن ردیف» را بزنید.",
+                            fontSize = 13.sp,
+                            color = Color.Gray,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp)
+                        )
+                    } else {
+                        items.forEachIndexed { idx, item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${(idx + 1).toString().toPersianDigits()}- ${item.name}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        "موجودی: ${item.quantity.toString().toPersianDigits()} × ${item.unitPrice.formatAmount()}",
+                                        fontSize = 12.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        item.totalPrice.formatAmount(),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    IconButton(onClick = { viewModel.removeItemFromForm(item.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "حذف آیتم",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (idx < items.size - 1) {
+                                Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Calculations and Summary Block
+            SectionHeader(title = "مبالغ و خلاصه مالی")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Subtotal Display
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("جمع کل اقلام:", fontWeight = FontWeight.Medium)
+                        Text(subtotal.formatAmount(), fontWeight = FontWeight.Bold)
+                    }
+
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Discount Input
+                    OutlinedTextField(
+                        value = discount,
+                        onValueChange = { viewModel.formDiscount.value = it },
+                        label = { Text("مبلغ تخفیف (تومان)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Tax Input
+                    OutlinedTextField(
+                        value = taxPercent,
+                        onValueChange = { viewModel.formTaxPercent.value = it },
+                        label = { Text("درصد مالیات ارزش افزوده (%)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Grand Total Display
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "مبلغ نهایی قابل پرداخت:",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            grandTotal.formatAmount(),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+            }
+
+            // Notes Block
+            SectionHeader(title = "توضیحات و یادداشت")
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { viewModel.formNotes.value = it },
+                label = { Text("یادداشت پایین فاکتور (مثال: شرایط مرجوعی، شماره کارت و...)") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(100.dp),
+                maxLines = 4
+            )
+
+            // Bottom Actions
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { viewModel.navigateTo(Screen.List) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("انصراف")
+                }
+                Button(
+                    onClick = {
+                        if (customerName.trim().isEmpty()) {
+                            Toast.makeText(context, "لطفاً نام خریدار را وارد کنید", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.saveInvoice()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("ثبت و ذخیره", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    // Add Item Dialog
+    if (showAddItemDialog) {
+        AddItemDialog(
+            onDismiss = { showAddItemDialog = false },
+            onConfirm = { name, qty, price ->
+                viewModel.addItemToForm(name, qty, price)
+                showAddItemDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+fun AddItemDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, qty: Double, price: Double) -> Unit
+) {
+    var itemName by remember { mutableStateOf("") }
+    var itemQty by remember { mutableStateOf("1") }
+    var itemPrice by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    "افزودن ردیف کالا یا خدمت",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                OutlinedTextField(
+                    value = itemName,
+                    onValueChange = { itemName = it },
+                    label = { Text("شرح کالا یا خدمات") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = itemQty,
+                        onValueChange = { itemQty = it },
+                        label = { Text("تعداد / مقدار") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = itemPrice,
+                        onValueChange = { itemPrice = it },
+                        label = { Text("قیمت واحد (تومان)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1.5f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("انصراف")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            val qty = itemQty.toDoubleOrNull() ?: 1.0
+                            val price = itemPrice.toDoubleOrNull() ?: 0.0
+                            if (itemName.trim().isEmpty()) {
+                                Toast.makeText(context, "لطفاً شرح کالا را وارد کنید", Toast.LENGTH_SHORT).show()
+                            } else if (price <= 0.0) {
+                                Toast.makeText(context, "لطفاً قیمت واحد معتبری وارد کنید", Toast.LENGTH_SHORT).show()
+                            } else {
+                                onConfirm(itemName, qty, price)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text("افزودن")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------------
+// 3. DETAIL / PREVIEW SCREEN (صفحه جزئیات و پیش‌نمایش فاکتور)
+// ----------------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
+    val context = LocalContext.current
+    val allInvoices by viewModel.allInvoices.collectAsStateWithLifecycle()
+    val invoice = allInvoices.find { it.id == invoiceId }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("پیش‌نمایش فاکتور", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = { viewModel.navigateTo(Screen.List) }) {
+                        Icon(imageVector = Icons.Filled.ArrowBack, contentDescription = "بازگشت")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.navigateTo(Screen.AddEdit(invoiceId)) }) {
+                        Icon(imageVector = Icons.Default.Edit, contentDescription = "ویرایش")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        if (invoice == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("فاکتور مورد نظر یافت نشد.", color = Color.Red)
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                // Scrollable Invoice Body (Paper Visual)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE0E0E0))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Invoice Title Block
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        "شماره فاکتور: ${invoice.invoiceNumber.toPersianDigits()}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Text(
+                                        "تاریخ صدور: ${invoice.date.toPersianDigits()}",
+                                        fontSize = 12.sp,
+                                        color = Color.Black
+                                    )
+                                }
+                                Text(
+                                    "فاکتور فروش",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                                        .padding(vertical = 4.dp, horizontal = 16.dp)
+                                )
+                                Text(
+                                    "فاکتور ساز",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.DarkGray
+                                )
+                            }
+
+                            Divider(color = Color.Black, thickness = 1.5.dp)
+
+                            // Seller info
+                            SellerBuyerMetaRow(
+                                title = "مشخصات فروشنده",
+                                nameLabel = "نام فروشگاه/فروشنده: ",
+                                nameVal = invoice.sellerName,
+                                phoneLabel = "تلفن تماس: ",
+                                phoneVal = invoice.sellerPhone,
+                                addressLabel = "نشانی فروشنده: ",
+                                addressVal = invoice.sellerAddress
+                            )
+
+                            // Buyer info
+                            SellerBuyerMetaRow(
+                                title = "مشخصات خریدار",
+                                nameLabel = "نام خریدار: ",
+                                nameVal = invoice.customerName,
+                                phoneLabel = "تلفن تماس: ",
+                                phoneVal = invoice.customerPhone,
+                                addressLabel = "نشانی خریدار: ",
+                                addressVal = invoice.customerAddress
+                            )
+
+                            // Table Header
+                            Column {
+                                Text(
+                                    "مشخصات کالا یا خدمات معامله",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(bottom = 6.dp)
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .background(Color(0xFFF2F2F2))
+                                        .border(0.5.dp, Color.Gray)
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("شرح کالا یا خدمات", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(2f))
+                                    Text("تعداد", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(0.8f), textAlign = TextAlign.Center)
+                                    Text("قیمت واحد", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
+                                    Text("قیمت کل", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center)
+                                }
+
+                                // Table Rows
+                                invoice.items.forEachIndexed { index, item ->
+                                    Row(
+                                        modifier = Modifier
+                                            .border(0.5.dp, Color.LightGray)
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${(index + 1).toString().toPersianDigits()}- ${item.name}",
+                                            fontSize = 11.sp,
+                                            color = Color.Black,
+                                            modifier = Modifier.weight(2f)
+                                        )
+                                        Text(
+                                            item.quantity.toString().toPersianDigits(),
+                                            fontSize = 11.sp,
+                                            color = Color.Black,
+                                            modifier = Modifier.weight(0.8f),
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            item.unitPrice.formatAmountNoCurrency(),
+                                            fontSize = 11.sp,
+                                            color = Color.Black,
+                                            modifier = Modifier.weight(1.2f),
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            item.totalPrice.formatAmountNoCurrency(),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            modifier = Modifier.weight(1.5f),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Summary Box (Aligned Right in RTL)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .width(260.dp)
+                                        .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    InvoiceSummaryTextRow("جمع کل اقلام:", invoice.subtotal.formatAmountNoCurrency())
+                                    InvoiceSummaryTextRow("تخفیف:", invoice.discount.formatAmountNoCurrency())
+                                    InvoiceSummaryTextRow("مالیات (${invoice.taxPercent.toString().toPersianDigits()}%):", invoice.taxAmount.formatAmountNoCurrency())
+                                    Row(
+                                        modifier = Modifier
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                            .padding(8.dp)
+                                            .fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("مبلغ قابل پرداخت:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                        Text(invoice.grandTotal.formatAmountNoCurrency() + " تومان", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+
+                            // Notes display
+                            if (invoice.notes.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFFF9F9F9), RoundedCornerShape(4.dp))
+                                        .border(0.5.dp, Color.LightGray)
+                                        .padding(10.dp)
+                                ) {
+                                    Text("توضیحات فاکتور:", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.DarkGray)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(invoice.notes, fontSize = 10.sp, color = Color.Black)
+                                }
+                            }
+
+                            // Signatures
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 32.dp, bottom = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                Text("مهر و امضای فروشنده", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                                Text("مهر و امضای خریدار", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
+                            }
+                        }
+                    }
+                }
+
+                // Actions Bottom Bar
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val shareText = """
+                                    📌 فاکتور فروش شماره ${invoice.invoiceNumber.toPersianDigits()}
+                                    👤 خریدار: ${invoice.customerName}
+                                    📅 تاریخ: ${invoice.date.toPersianDigits()}
+                                    -------------------------
+                                    ${invoice.items.mapIndexed { i, item -> "${(i+1).toString().toPersianDigits()}- ${item.name} (${item.quantity.toString().toPersianDigits()} عدد) : ${item.totalPrice.formatAmount()}" }.joinToString("\n")}
+                                    -------------------------
+                                    💵 جمع کل اقلام: ${invoice.subtotal.formatAmount()}
+                                    🎁 تخفیف: ${invoice.discount.formatAmount()}
+                                    📊 مالیات: ${invoice.taxAmount.formatAmount()}
+                                    💰 مبلغ نهایی قابل پرداخت: ${invoice.grandTotal.formatAmount()}
+                                    
+                                    🙏 با تشکر از خرید شما!
+                                """.trimIndent()
+
+                                val sendIntent: Intent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                    type = "text/plain"
+                                }
+                                val shareIntent = Intent.createChooser(sendIntent, "ارسال فاکتور")
+                                context.startActivity(shareIntent)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Share, contentDescription = "اشتراک‌گذاری", modifier = Modifier.size(18.dp))
+                                Text("اشتراک‌گذاری")
+                            }
+                        }
+
+                        Button(
+                            onClick = { printInvoice(context, invoice) },
+                            modifier = Modifier.weight(1.2f),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Print, contentDescription = "چاپ PDF", modifier = Modifier.size(18.dp))
+                                Text("چاپ / خروجی PDF", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SellerBuyerMetaRow(
+    title: String,
+    nameLabel: String,
+    nameVal: String,
+    phoneLabel: String,
+    phoneVal: String,
+    addressLabel: String,
+    addressVal: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFF9F9F9), RoundedCornerShape(4.dp))
+            .border(0.5.dp, Color.LightGray)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row {
+                Text(nameLabel, fontSize = 10.sp, color = Color.Gray)
+                Text(nameVal.ifEmpty { "---" }, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            }
+            Row {
+                Text(phoneLabel, fontSize = 10.sp, color = Color.Gray)
+                Text(phoneVal.toPersianDigits().ifEmpty { "---" }, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            }
+        }
+        Row {
+            Text(addressLabel, fontSize = 10.sp, color = Color.Gray)
+            Text(addressVal.ifEmpty { "---" }, fontSize = 10.sp, color = Color.Black)
+        }
+    }
+}
+
+@Composable
+fun InvoiceSummaryTextRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 11.sp, color = Color.DarkGray)
+        Text(value, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+    }
+}
+
+// ----------------------------------------------------------------------------------
+// 4. SETTINGS SCREEN (صفحه تنظیمات فروشگاه)
+// ----------------------------------------------------------------------------------
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(viewModel: InvoiceViewModel) {
+    val context = LocalContext.current
+    var sellerName by remember { mutableStateOf(viewModel.settingsManager.sellerName) }
+    var sellerPhone by remember { mutableStateOf(viewModel.settingsManager.sellerPhone) }
+    var sellerAddress by remember { mutableStateOf(viewModel.settingsManager.sellerAddress) }
+    var defaultTax by remember { mutableStateOf(viewModel.settingsManager.defaultTax.toInt().toString()) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("تنظیمات پیش‌فرض فروشگاه", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = { viewModel.navigateTo(Screen.List) }) {
+                        Icon(imageVector = Icons.Filled.ArrowBack, contentDescription = "بازگشت")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "مشخصاتی که در این بخش وارد می‌کنید به صورت خودکار روی تمامی فاکتورهای جدید اعمال خواهند شد تا نیازی به تایپ مجدد نداشته باشید.",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                lineHeight = 22.sp
+            )
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    OutlinedTextField(
+                        value = sellerName,
+                        onValueChange = { sellerName = it },
+                        label = { Text("نام فروشگاه / فروشنده پیش‌فرض") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = sellerPhone,
+                        onValueChange = { sellerPhone = it },
+                        label = { Text("شماره تماس پیش‌فرض") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = sellerAddress,
+                        onValueChange = { sellerAddress = it },
+                        label = { Text("نشانی فروشگاه پیش‌فرض") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+
+                    OutlinedTextField(
+                        value = defaultTax,
+                        onValueChange = { defaultTax = it },
+                        label = { Text("درصد مالیات ارزش افزوده پیش‌فرض (%)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = {
+                    viewModel.settingsManager.sellerName = sellerName
+                    viewModel.settingsManager.sellerPhone = sellerPhone
+                    viewModel.settingsManager.sellerAddress = sellerAddress
+                    viewModel.settingsManager.defaultTax = defaultTax.toFloatOrNull() ?: 0f
+                    Toast.makeText(context, "تنظیمات با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show()
+                    viewModel.navigateTo(Screen.List)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("save_settings_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text("ذخیره تنظیمات پیش‌فرض", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+// Helper components
+@Composable
+fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(vertical = 4.dp)
+    )
+}

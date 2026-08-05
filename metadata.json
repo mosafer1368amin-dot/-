@@ -1,0 +1,6 @@
+{
+  "name": "Invoice Generator (فاکتور ساز)",
+  "description": "اپلیکیشن صدور، مدیریت و چاپ فاکتورهای فروشگاهی با قابلیت خروجی PDF و اشتراک‌گذاری",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
