@@ -33,6 +33,10 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
     val settingsManager = SettingsManager(application)
 
     init {
+        // Auto-migration/correction for old incorrect Sheba number
+        if (settingsManager.bankSheba == "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲" || settingsManager.bankSheba == "IR01200200000009726738642") {
+            settingsManager.bankSheba = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+        }
         viewModelScope.launch {
             try {
                 val list = repository.allInvoices.first()
@@ -42,7 +46,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                         settingsManager.sellerPhone = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲"
                         settingsManager.sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر"
                         settingsManager.bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱"
-                        settingsManager.bankSheba = "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+                        settingsManager.bankSheba = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
                         settingsManager.bankOwnerName = "امین شیراوند"
                         settingsManager.showDigitalStamp = true
                         settingsManager.defaultTax = 0f
@@ -58,7 +62,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                         sellerPhone = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲",
                         sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر",
                         bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱",
-                        bankSheba = "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲",
+                        bankSheba = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲",
                         bankOwnerName = "امین شیراوند",
                         showDigitalStamp = true,
                         items = listOf(
