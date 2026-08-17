@@ -83,7 +83,8 @@ fun generateInvoiceHtml(invoice: Invoice): String {
         <html dir="rtl" lang="fa">
         <head>
             <meta charset="utf-8">
-            <title>فا�             <style>
+            <title>فاکتور فروش</title>
+            <style>
                 body {
                     font-family: 'Tahoma', 'Segoe UI', Arial, sans-serif;
                     font-size: 13.5px;
