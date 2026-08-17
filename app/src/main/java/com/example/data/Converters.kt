@@ -17,8 +17,9 @@ class Converters {
                     InvoiceItem(
                         id = obj.optString("id", ""),
                         name = obj.optString("name", ""),
-                        quantity = obj.optDouble("quantity", 0.0),
-                        unitPrice = obj.optDouble("unitPrice", 0.0)
+                        quantity = obj.optString("quantity", "0"),
+                        unitPrice = obj.optDouble("unitPrice", 0.0),
+                        unit = obj.optString("unit", "عدد")
                     )
                 )
             }
@@ -39,6 +40,7 @@ class Converters {
                 obj.put("name", item.name)
                 obj.put("quantity", item.quantity)
                 obj.put("unitPrice", item.unitPrice)
+                obj.put("unit", item.unit)
                 jsonArray.put(obj)
             }
         } catch (e: Exception) {

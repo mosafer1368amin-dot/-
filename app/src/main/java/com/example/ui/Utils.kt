@@ -27,6 +27,11 @@ fun String.toPersianDigits(): String {
     return result
 }
 
+fun String.formatQuantity(): String {
+    val stripped = if (this.endsWith(".0")) this.substring(0, this.length - 2) else this
+    return stripped.toPersianDigits()
+}
+
 fun Double.formatAmount(): String {
     val formatter = DecimalFormat("#,###")
     return formatter.format(this).toPersianDigits() + " تومان"
@@ -66,7 +71,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
             <tr>
                 <td>${(index + 1).toString().toPersianDigits()}</td>
                 <td class="text-right">${item.name}</td>
-                <td>${item.quantity.toString().toPersianDigits()}</td>
+                <td>${item.quantity.formatQuantity()} ${item.unit}</td>
                 <td>${item.unitPrice.formatAmountNoCurrency()}</td>
                 <td>${item.totalPrice.formatAmountNoCurrency()}</td>
             </tr>
@@ -78,21 +83,22 @@ fun generateInvoiceHtml(invoice: Invoice): String {
         <html dir="rtl" lang="fa">
         <head>
             <meta charset="utf-8">
-            <title>فاکتور فروش</title>
-            <style>
+            <title>فا�             <style>
                 body {
                     font-family: 'Tahoma', 'Segoe UI', Arial, sans-serif;
-                    font-size: 13px;
+                    font-size: 13.5px;
                     color: #000000;
-                    font-weight: bold;
                     margin: 0;
                     padding: 20px;
                     background-color: #ffffff;
                 }
+                body, td, th, strong, span, div, p {
+                    font-weight: bold !important;
+                }
                 .invoice-box {
                     max-width: 800px;
                     margin: auto;
-                    border: 2px solid #1B365D;
+                    border: 3px solid #1B365D;
                     padding: 20px;
                     border-radius: 4px;
                 }
@@ -102,11 +108,11 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     margin-bottom: 20px;
                 }
                 .header-title {
-                    font-size: 20px;
-                    font-weight: 900;
+                    font-size: 22px;
+                    font-weight: bold !important;
                     color: #1B365D;
                     text-align: center;
-                    border: 3px solid #1B365D;
+                    border: 4px solid #1B365D;
                     padding: 10px;
                     border-radius: 4px;
                 }
@@ -116,21 +122,20 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     border-collapse: collapse;
                 }
                 .meta-table td {
-                    padding: 6px 10px;
-                    border: 1px solid #a0a0a0;
-                    font-size: 13px;
+                    padding: 8px 12px;
+                    border: 2px solid #333333;
+                    font-size: 13.5px;
                     color: #000000;
-                    font-weight: bold;
                 }
                 .section-title {
                     background-color: #1B365D;
                     color: white;
-                    font-weight: 900;
+                    font-weight: bold !important;
                     padding: 8px 12px;
                     margin-top: 15px;
                     margin-bottom: 8px;
                     border-radius: 3px;
-                    font-size: 14px;
+                    font-size: 14.5px;
                 }
                 .items-table {
                     width: 100%;
@@ -141,17 +146,15 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 .items-table th {
                     background-color: #e6e6e6;
                     color: #1B365D;
-                    border: 2px solid #1B365D;
+                    border: 3px solid #1B365D;
                     padding: 10px;
-                    font-weight: 900;
-                    font-size: 13px;
+                    font-size: 13.5px;
                     text-align: center;
                 }
                 .items-table td {
-                    border: 1px solid #888888;
+                    border: 2px solid #333333;
                     padding: 10px;
-                    font-weight: bold;
-                    font-size: 13px;
+                    font-size: 13.5px;
                     color: #000000;
                     text-align: center;
                 }
@@ -167,31 +170,28 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 .summary-table td {
                     padding: 8px 10px;
                     border: 2px solid #1B365D;
-                    font-size: 13px;
-                    font-weight: bold;
+                    font-size: 13.5px;
                     color: #000000;
                 }
                 .summary-table .bold {
-                    font-weight: 900;
                     background-color: #e6e6e6;
                     color: #1B365D;
                 }
                 .notes-box {
-                    border: 2px dashed #666;
+                    border: 2.5px dashed #1B365D;
                     padding: 12px;
                     margin-top: 20px;
                     border-radius: 4px;
-                    font-size: 13px;
-                    font-weight: bold;
+                    font-size: 13.5px;
                     color: #000000;
                     background-color: #fcfcfc;
                 }
                 .footer {
                     margin-top: 40px;
                     text-align: center;
-                    font-size: 9px;
-                    color: #777;
-                    border-top: 1px solid #eee;
+                    font-size: 11px;
+                    color: #555;
+                    border-top: 2px solid #ccc;
                     padding-top: 10px;
                 }
                 .signature-section {
@@ -209,35 +209,33 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     align-items: center;
                 }
                 .signature-line {
-                    border-top: 1px solid #333;
+                    border-top: 2px solid #000000;
                     width: 100%;
                     margin-top: 10px;
                     padding-top: 5px;
                 }
                 .digital-stamp {
                     display: inline-block;
-                    border: 2px solid #023e8a;
+                    border: 2.5px solid #023e8a;
                     border-radius: 10px;
                     padding: 6px;
-                    width: 130px;
+                    width: 135px;
                     text-align: center;
                     color: #023e8a;
-                    font-size: 8px;
-                    font-weight: bold;
+                    font-size: 9.5px;
                     transform: rotate(-6deg);
                     background-color: transparent;
                     margin-bottom: 10px;
                 }
                 .digital-stamp-line {
-                    border-top: 1px solid rgba(2, 62, 138, 0.4);
+                    border-top: 1.5px solid rgba(2, 62, 138, 0.4);
                     margin: 3px 0;
                 }
                 .digital-stamp-name {
-                    font-size: 10px;
-                    font-weight: 900;
+                    font-size: 11.5px;
                 }
                 .digital-stamp-approved {
-                    font-size: 9px;
+                    font-size: 10.5px;
                     letter-spacing: 1px;
                     margin: 2px 0;
                 }

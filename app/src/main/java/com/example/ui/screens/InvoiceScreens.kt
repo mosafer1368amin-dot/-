@@ -44,10 +44,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Invoice
 import com.example.data.InvoiceItem
+import com.example.data.extractDouble
 import com.example.ui.InvoiceViewModel
 import com.example.ui.Screen
 import com.example.ui.formatAmount
 import com.example.ui.formatAmountNoCurrency
+import com.example.ui.formatQuantity
 import com.example.ui.printInvoice
 import com.example.ui.shareInvoicePdf
 import com.example.ui.toPersianDigits
@@ -655,7 +657,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        "تعداد/مقدار: ${item.quantity.toString().toPersianDigits()} × ${item.unitPrice.formatAmount()}",
+                                        "تعداد/مقدار: ${item.quantity.formatQuantity()} ${item.unit} × ${item.unitPrice.formatAmount()}",
                                         fontSize = 12.sp,
                                         color = Color.Gray
                                     )
@@ -829,8 +831,8 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
     if (showAddItemDialog) {
         AddItemDialog(
             onDismiss = { showAddItemDialog = false },
-            onConfirm = { name, qty, price ->
-                viewModel.addItemToForm(name, qty, price)
+            onConfirm = { name, qty, price, unit ->
+                viewModel.addItemToForm(name, qty, price, unit)
                 showAddItemDialog = false
             }
         )
@@ -840,10 +842,11 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
 @Composable
 fun AddItemDialog(
     onDismiss: () -> Unit,
-    onConfirm: (name: String, qty: Double, price: Double) -> Unit
+    onConfirm: (name: String, qty: String, price: Double, unit: String) -> Unit
 ) {
     var itemName by remember { mutableStateOf("") }
     var itemQty by remember { mutableStateOf("1") }
+    var itemUnit by remember { mutableStateOf("عدد") }
     var itemPrice by remember { mutableStateOf("") }
     val context = LocalContext.current
 
@@ -887,16 +890,16 @@ fun AddItemDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val suggestions = listOf(
-                        Pair("سیم‌کشی کامل واحد مسکونی (مترمربع)", "45000"),
-                        Pair("نصب کلید و پریز (عدد)", "35000"),
-                        Pair("نصب هالوژن و نور مخفی (عدد)", "50000"),
-                        Pair("نصب جعبه فیوز و مینیاتوری", "450000"),
-                        Pair("نصب لوستر و چراغ سقفی (عدد)", "150000"),
-                        Pair("سیم‌کشی تلفن، آیفون و آنتن (واحد)", "120000"),
-                        Pair("داکت‌کشی کابل‌های برق (متر)", "30000"),
-                        Pair("رفع اتصالی و عیب‌یابی برق ساختمان", "350000")
+                        Triple("سیم‌کشی کامل واحد مسکونی", "45000", "مترمربع"),
+                        Triple("نصب کلید و پریز", "35000", "عدد"),
+                        Triple("نصب هالوژن و نور مخفی", "50000", "عدد"),
+                        Triple("نصب جعبه فیوز و مینیاتوری", "450000", "عدد"),
+                        Triple("نصب لوستر و چراغ سقفی", "150000", "عدد"),
+                        Triple("سیم‌کشی تلفن، آیفون و آنتن", "120000", "واحد"),
+                        Triple("داکت‌کشی کابل‌های برق", "30000", "متر"),
+                        Triple("رفع اتصالی و عیب‌یابی برق ساختمان", "350000", "واحد")
                     )
-                    suggestions.forEach { (name, price) ->
+                    suggestions.forEach { (name, price, unit) ->
                         Card(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
@@ -905,10 +908,11 @@ fun AddItemDialog(
                             modifier = Modifier.clickable {
                                 itemName = name
                                 itemPrice = price
+                                itemUnit = unit
                             }
                         ) {
                             Text(
-                                text = name,
+                                text = "$name ($unit)",
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -925,22 +929,60 @@ fun AddItemDialog(
                         value = itemQty,
                         onValueChange = { itemQty = it },
                         label = { Text("تعداد / مقدار") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
-                        value = itemPrice,
-                        onValueChange = { itemPrice = it },
-                        label = { Text("قیمت واحد (تومان)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        value = itemUnit,
+                        onValueChange = { itemUnit = it },
+                        label = { Text("واحد (مثلاً: متر، عدد)") },
                         singleLine = true,
-                        modifier = Modifier.weight(1.5f)
+                        modifier = Modifier.weight(1.2f)
                     )
                 }
 
+                // Quick Unit selection chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("واحدهای پرکاربرد:", fontSize = 11.sp, color = Color.Gray)
+                    val quickUnits = listOf("عدد", "متر", "مترمربع", "واحد", "شاخه", "کیلوگرم", "جعبه")
+                    quickUnits.forEach { unit ->
+                        val isSelected = itemUnit == unit
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                            ),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.clickable {
+                                itemUnit = unit
+                            }
+                        ) {
+                            Text(
+                                text = unit,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = itemPrice,
+                    onValueChange = { itemPrice = it },
+                    label = { Text("قیمت واحد (تومان)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 // Auto-calculation of item total price inside the dialog
-                val qtyVal = itemQty.toDoubleOrNull() ?: 0.0
+                val qtyVal = itemQty.extractDouble()
                 val priceVal = itemPrice.toDoubleOrNull() ?: 0.0
                 val rowTotal = qtyVal * priceVal
                 if (rowTotal > 0.0) {
@@ -985,14 +1027,15 @@ fun AddItemDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            val qty = itemQty.toDoubleOrNull() ?: 1.0
+                            val qty = itemQty.trim().ifEmpty { "1" }
                             val price = itemPrice.toDoubleOrNull() ?: 0.0
+                            val unitStr = itemUnit.trim().ifEmpty { "عدد" }
                             if (itemName.trim().isEmpty()) {
                                 Toast.makeText(context, "لطفاً شرح کالا را وارد کنید", Toast.LENGTH_SHORT).show()
                             } else if (price <= 0.0) {
                                 Toast.makeText(context, "لطفاً قیمت واحد معتبری وارد کنید", Toast.LENGTH_SHORT).show()
                             } else {
-                                onConfirm(itemName, qty, price)
+                                onConfirm(itemName, qty, price, unitStr)
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -1186,7 +1229,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                             )
                                             Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.LightGray))
                                             Text(
-                                                item.quantity.toString().toPersianDigits(),
+                                                "${item.quantity.formatQuantity()} ${item.unit}",
                                                 fontSize = 11.sp,
                                                 color = Color.Black,
                                                 modifier = Modifier.weight(0.6f).padding(vertical = 8.dp, horizontal = 2.dp),
@@ -1357,7 +1400,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                     👤 خریدار: ${invoice.customerName}
                                     📅 تاریخ: ${invoice.date.toPersianDigits()}
                                     -------------------------
-                                    ${invoice.items.mapIndexed { i, item -> "${(i+1).toString().toPersianDigits()}- ${item.name} (${item.quantity.toString().toPersianDigits()} عدد) : ${item.totalPrice.formatAmount()}" }.joinToString("\n")}
+                                    ${invoice.items.mapIndexed { i, item -> "${(i+1).toString().toPersianDigits()}- ${item.name} (${item.quantity.formatQuantity()} ${item.unit}) : ${item.totalPrice.formatAmount()}" }.joinToString("\n")}
                                     -------------------------
                                     💵 جمع کل اقلام: ${invoice.subtotal.formatAmount()}
                                     🎁 تخفیف: ${invoice.discount.formatAmount()}

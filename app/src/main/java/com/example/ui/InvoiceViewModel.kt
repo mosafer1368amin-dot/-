@@ -69,13 +69,13 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                             InvoiceItem(
                                 id = UUID.randomUUID().toString(),
                                 name = "کابل کشی نما",
-                                quantity = 1.0,
+                                quantity = "1",
                                 unitPrice = 15000000.0
                             ),
                             InvoiceItem(
                                 id = UUID.randomUUID().toString(),
                                 name = "نصب چراغ نما",
-                                quantity = 1.0,
+                                quantity = "1",
                                 unitPrice = 5000000.0
                             )
                         ),
@@ -194,12 +194,13 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Add item to active form
-    fun addItemToForm(name: String, quantity: Double, unitPrice: Double) {
+    fun addItemToForm(name: String, quantity: String, unitPrice: Double, unit: String) {
         val newItem = InvoiceItem(
             id = UUID.randomUUID().toString(),
             name = name,
             quantity = quantity,
-            unitPrice = unitPrice
+            unitPrice = unitPrice,
+            unit = unit
         )
         formItems.value = formItems.value + newItem
     }
