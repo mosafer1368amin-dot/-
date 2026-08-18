@@ -657,7 +657,11 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        "تعداد/مقدار: ${item.quantity.formatQuantity()} ${item.unit} × ${item.unitPrice.formatAmount()}",
+                                        text = if (item.quantity.trim().isEmpty()) {
+                                            "قیمت واحد: ${item.unitPrice.formatAmount()}"
+                                        } else {
+                                            "تعداد/مقدار: ${item.quantity.formatQuantity()} ${item.unit} × ${item.unitPrice.formatAmount()}"
+                                        },
                                         fontSize = 12.sp,
                                         color = Color.Gray
                                     )
@@ -1027,9 +1031,9 @@ fun AddItemDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            val qty = itemQty.trim().ifEmpty { "1" }
+                            val qty = itemQty.trim()
                             val price = itemPrice.toDoubleOrNull() ?: 0.0
-                            val unitStr = itemUnit.trim().ifEmpty { "عدد" }
+                            val unitStr = if (qty.isEmpty()) itemUnit.trim() else itemUnit.trim().ifEmpty { "عدد" }
                             if (itemName.trim().isEmpty()) {
                                 Toast.makeText(context, "لطفاً شرح کالا را وارد کنید", Toast.LENGTH_SHORT).show()
                             } else if (price <= 0.0) {
@@ -1229,7 +1233,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                             )
                                             Spacer(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.LightGray))
                                             Text(
-                                                "${item.quantity.formatQuantity()} ${item.unit}",
+                                                if (item.quantity.trim().isEmpty()) "" else "${item.quantity.formatQuantity()} ${item.unit}",
                                                 fontSize = 11.sp,
                                                 color = Color.Black,
                                                 modifier = Modifier.weight(0.6f).padding(vertical = 8.dp, horizontal = 2.dp),
@@ -1400,7 +1404,10 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                     👤 خریدار: ${invoice.customerName}
                                     📅 تاریخ: ${invoice.date.toPersianDigits()}
                                     -------------------------
-                                    ${invoice.items.mapIndexed { i, item -> "${(i+1).toString().toPersianDigits()}- ${item.name} (${item.quantity.formatQuantity()} ${item.unit}) : ${item.totalPrice.formatAmount()}" }.joinToString("\n")}
+                                    ${invoice.items.mapIndexed { i, item ->
+                                        val qtyPart = if (item.quantity.trim().isEmpty()) "" else " (${item.quantity.formatQuantity()} ${item.unit})"
+                                        "${(i+1).toString().toPersianDigits()}- ${item.name}$qtyPart : ${item.totalPrice.formatAmount()}"
+                                    }.joinToString("\n")}
                                     -------------------------
                                     💵 جمع کل اقلام: ${invoice.subtotal.formatAmount()}
                                     🎁 تخفیف: ${invoice.discount.formatAmount()}

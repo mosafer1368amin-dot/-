@@ -71,7 +71,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
             <tr>
                 <td>${(index + 1).toString().toPersianDigits()}</td>
                 <td class="text-right">${item.name}</td>
-                <td>${item.quantity.formatQuantity()} ${item.unit}</td>
+                <td>${if (item.quantity.trim().isEmpty()) "" else "${item.quantity.formatQuantity()} ${item.unit}"}</td>
                 <td>${item.unitPrice.formatAmountNoCurrency()}</td>
                 <td>${item.totalPrice.formatAmountNoCurrency()}</td>
             </tr>

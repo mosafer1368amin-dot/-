@@ -30,5 +30,5 @@ fun String.extractDouble(): Double {
 
     val regex = Regex("""\d+(\.\d+)?""")
     val match = regex.find(englishDigits)
-    return match?.value?.toDoubleOrNull() ?: 0.0
+    return match?.value?.toDoubleOrNull() ?: 1.0
 }
