@@ -1144,8 +1144,8 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                         .padding(vertical = 4.dp, horizontal = 16.dp)
                                 )
                                 Text(
-                                    "فاکتور ساز",
-                                    fontSize = 12.sp,
+                                    "خدمات برق ساختمان امین شیراوند",
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.DarkGray
                                 )

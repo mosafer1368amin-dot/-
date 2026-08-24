@@ -252,7 +252,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                         </td>
                         <td width="40%" class="header-title">فاکتور فروش کالا و خدمات</td>
                         <td width="30%" style="text-align: left;">
-                            <strong>فاکتور ساز همراه</strong>
+                            <strong>خدمات برق ساختمان امین شیراوند</strong>
                         </td>
                     </tr>
                 </table>
@@ -356,7 +356,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                 </div>
 
                 <div class="footer">
-                    صادر شده توسط اپلیکیشن فاکتور ساز همراه - با تشکر از خرید شما
+                    خدمات برق ساختمان امین شیراوند - با تشکر از خرید شما
                 </div>
             </div>
         </body>
