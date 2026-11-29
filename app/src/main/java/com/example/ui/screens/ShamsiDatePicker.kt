@@ -307,22 +307,36 @@ fun ShamsiDatePickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismissRequest) {
-                        Text("انصراف")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
+                    TextButton(
                         onClick = {
-                            val formatted = ShamsiCalendar.format(selectedJalaliDate)
-                            onDateSelected(formatted)
-                            onDismissRequest()
-                        },
-                        modifier = Modifier.testTag("confirm_date_button")
+                            selectedYear = today.year
+                            selectedMonth = today.month
+                            selectedDay = today.day
+                            viewYear = today.year
+                            viewMonth = today.month
+                            showYearPicker = false
+                        }
                     ) {
-                        Text("تأیید")
+                        Text("امروز")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onDismissRequest) {
+                            Text("انصراف")
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                val formatted = ShamsiCalendar.format(selectedJalaliDate)
+                                onDateSelected(formatted)
+                                onDismissRequest()
+                            },
+                            modifier = Modifier.testTag("confirm_date_button")
+                        ) {
+                            Text("تأیید")
+                        }
                     }
                 }
             }

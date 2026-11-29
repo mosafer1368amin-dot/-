@@ -234,13 +234,13 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
                     background-color: #fcfcfc;
                 }
                 .poem-box {
-                    margin-top: 24px;
+                    margin-top: 16px;
                     padding: 12px 16px;
-                    border-top: 1.5px dashed #1B365D;
-                    border-bottom: 1.5px dashed #1B365D;
-                    background-color: #f8fafe;
+                    border: 2px dashed #1B365D;
+                    background-color: #f4f7fb;
                     text-align: center;
-                    border-radius: 4px;
+                    border-radius: 6px;
+                    page-break-inside: avoid;
                 }
                 .poem-lines {
                     font-size: 13px;
@@ -249,11 +249,11 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
                 }
                 .poem-poet {
                     font-size: 11px;
-                    color: #555555;
+                    color: #444444;
                     margin-top: 4px;
                 }
                 .footer {
-                    margin-top: 20px;
+                    margin-top: 16px;
                     text-align: center;
                     font-size: 11px;
                     color: #555;
@@ -312,7 +312,7 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
                 <table class="header-table">
                     <tr>
                         <td width="30%">
-                            <strong>تاریخ:</strong> ${invoice.date}<br>
+                            <strong>تاریخ:</strong> ${invoice.date.toPersianDigits()}<br>
                             <strong>شماره فاکتور:</strong> ${invoice.invoiceNumber.toPersianDigits()}
                         </td>
                         <td width="40%" class="header-title">فاکتور فروش کالا و خدمات</td>
@@ -351,8 +351,8 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
                             <th width="8%">ردیف</th>
                             <th width="47%">شرح کالا یا خدمات</th>
                             <th width="10%">تعداد</th>
-                            <th width="15%">قیمت واحد (ریال)</th>
-                            <th width="20%">قیمت کل (ریال)</th>
+                            <th width="15%">قیمت واحد (تومان)</th>
+                            <th width="20%">قیمت کل (تومان)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -375,7 +375,7 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
                     </tr>
                     <tr style="font-size: 12px; font-weight: bold; background-color: #eaf2ff;">
                         <td class="bold">مبلغ قابل پرداخت:</td>
-                        <td><strong>${invoice.grandTotal.formatAmountNoCurrency()}</strong></td>
+                        <td><strong>${invoice.grandTotal.formatAmountNoCurrency()} تومان</strong></td>
                     </tr>
                 </table>
 

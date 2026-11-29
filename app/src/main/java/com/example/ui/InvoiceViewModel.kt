@@ -16,9 +16,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 sealed interface Screen {
@@ -62,7 +59,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                     
                     val sampleInvoice = Invoice(
                         invoiceNumber = "۱۰۶۲",
-                        date = getCurrentPersianDatePlaceholder(),
+                        date = getCurrentTodayDate(),
                         customerName = "پروژه مسکونی نما",
                         customerPhone = "۰۹۱۲۰۰۰۰۰۰۰",
                         customerAddress = "تهران، خیابان پاسداران، بوستان پنجم",
@@ -136,7 +133,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
     // Form states for creating/editing an invoice
     val formId = MutableStateFlow<Int>(0)
     val formInvoiceNumber = MutableStateFlow("")
-    val formDate = MutableStateFlow("")
+    val formDate = MutableStateFlow(getCurrentTodayDate())
     val formCustomerName = MutableStateFlow("")
     val formCustomerPhone = MutableStateFlow("")
     val formCustomerAddress = MutableStateFlow("")
@@ -159,7 +156,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                 // Pre-populate with defaults
                 formId.value = 0
                 formInvoiceNumber.value = "F-${System.currentTimeMillis().toString().takeLast(5)}"
-                formDate.value = getCurrentPersianDatePlaceholder()
+                formDate.value = getCurrentTodayDate()
                 formCustomerName.value = ""
                 formCustomerPhone.value = ""
                 formCustomerAddress.value = ""
@@ -223,7 +220,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
         val invoice = Invoice(
             id = formId.value,
             invoiceNumber = formInvoiceNumber.value,
-            date = formDate.value,
+            date = formDate.value.ifBlank { getCurrentTodayDate() },
             customerName = formCustomerName.value,
             customerPhone = formCustomerPhone.value,
             customerAddress = formCustomerAddress.value,
@@ -308,62 +305,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Helper for Persian date formatting (Y/M/D) - placeholder for offline local use
-    private fun getCurrentPersianDatePlaceholder(): String {
-        // Generates simple Persian date placeholder for the current day
-        // Standard Persian calendar formulas are heavy, but let's approximate or just format the date beautifully
-        // It's 2026, so let's do a simple date calculation or clean Persian date representation
-        val sdf = SimpleDateFormat("yyyy/MM/dd", Locale.getDefault())
-        val formattedDate = sdf.format(Date())
-        
-        // Approximate calculation: 2026 Gregorian is roughly 1405 Hijri Shamsi
-        // Let's do a basic offset conversion to make it highly accurate for users around this period (years 2024-2027)
-        // Solar Hijri year is roughly Gregorian year - 621.
-        // Let's provide a reliable Shamsi date!
-        return convertGregorianToShamsi(Date())
-    }
-
-    private fun convertGregorianToShamsi(date: Date): String {
-        val cal = java.util.Calendar.getInstance()
-        cal.time = date
-        val gy = cal.get(java.util.Calendar.YEAR)
-        val gm = cal.get(java.util.Calendar.MONTH) + 1
-        val gd = cal.get(java.util.Calendar.DAY_OF_MONTH)
-
-        val gDaysInMonth = intArrayOf(0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        val jDaysInMonth = intArrayOf(0, 31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29)
-
-        var gDayNo = 0
-        for (i in 1 until gm) {
-            gDayNo += gDaysInMonth[i]
-        }
-        gDayNo += gd
-        if (gm > 2 && ((gy % 4 == 0 && gy % 100 != 0) || (gy % 400 == 0))) {
-            gDayNo++ // Leap year adjustment
-        }
-
-        var jDayNo = gDayNo + 79
-        val jYear = gy - 621 // Approximate Solar Hijri year
-        
-        // Check leap years
-        val jLeap = if (jYear % 4 == 3) 1 else 0
-
-        var jm = 1
-        var jd = 0
-        
-        // Distribute days across Shamsi months
-        for (i in 1..12) {
-            val limit = jDaysInMonth[i] + if (i == 12 && jLeap == 1) 1 else 0
-            if (jDayNo > limit) {
-                jDayNo -= limit
-            } else {
-                jm = i
-                jd = jDayNo
-                break
-            }
-        }
-        
-        val sy = gy - 621
-        return String.format(Locale.getDefault(), "%04d/%02d/%02d", sy, jm, jd)
+    private fun getCurrentTodayDate(): String {
+        return ShamsiCalendar.format(ShamsiCalendar.today())
     }
 }

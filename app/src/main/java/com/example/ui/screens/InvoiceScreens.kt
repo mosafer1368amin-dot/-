@@ -452,7 +452,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                         )
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedTextField(
-                                value = date,
+                                value = date.toPersianDigits(),
                                 onValueChange = { },
                                 label = { Text("تاریخ") },
                                 singleLine = true,
@@ -871,6 +871,35 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                 maxLines = 4
             )
 
+            // Random poem footer notice
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "در انتهای هر فاکتور، یک بیت شعر به‌صورت خودکار و تصادفی درج می‌شود.",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
             // Bottom Actions
             Row(
                 modifier = Modifier
@@ -1280,16 +1309,17 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                         .padding(16.dp)
                 ) {
                     Card(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxSize(),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                         shape = RoundedCornerShape(4.dp),
                         border = BorderStroke(1.dp, Color(0xFFE0E0E0))
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // Invoice Title Block
@@ -1997,17 +2027,17 @@ fun InvoicePoemFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFF8FAFE), RoundedCornerShape(8.dp))
-            .border(1.dp, Color(0xFFD6E2F0), RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(Color(0xFFF0F4FA), RoundedCornerShape(8.dp))
+            .border(1.5.dp, Color(0xFF1B365D).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = "« ${poem.firstLine}\n${poem.secondLine} »",
-            fontSize = 11.5.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 12.5.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.Bold,
             color = Color(0xFF1B365D),
             textAlign = TextAlign.Center
         )
@@ -2018,8 +2048,8 @@ fun InvoicePoemFooter(
         ) {
             Text(
                 text = "— ${poem.poet}",
-                fontSize = 10.sp,
-                color = Color.DarkGray,
+                fontSize = 11.sp,
+                color = Color(0xFF334E68),
                 fontWeight = FontWeight.Medium
             )
             IconButton(
