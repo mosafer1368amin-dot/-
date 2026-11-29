@@ -6,10 +6,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-@Database(entities = [Invoice::class], version = 2, exportSchema = false)
+@Database(entities = [Invoice::class, Customer::class], version = 3, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun invoiceDao(): InvoiceDao
+    abstract fun customerDao(): CustomerDao
 
     companion object {
         @Volatile

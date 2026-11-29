@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -15,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +56,9 @@ import com.example.ui.formatQuantity
 import com.example.ui.printInvoice
 import com.example.ui.shareInvoicePdf
 import com.example.ui.toPersianDigits
+import com.example.ui.convertToPersianWords
+import com.example.ui.PersianPoem
+import com.example.ui.getRandomPersianPoem
 
 @Composable
 fun InvoiceAppMain(viewModel: InvoiceViewModel) {
@@ -481,6 +487,70 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Suggestions from Room database of frequent clients
+                    val customers by viewModel.allCustomers.collectAsStateWithLifecycle()
+                    if (customers.isNotEmpty()) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        ) {
+                            Text(
+                                text = "مشتریان سابق (جهت تکمیل خودکار ضربه بزنید):",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(customers) { client ->
+                                    Row(
+                                        modifier = Modifier
+                                            .background(
+                                                color = if (customerName == client.name) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                shape = RoundedCornerShape(16.dp)
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (customerName == client.name) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                                shape = RoundedCornerShape(16.dp)
+                                            )
+                                            .clickable {
+                                                viewModel.formCustomerName.value = client.name
+                                                viewModel.formCustomerPhone.value = client.phone
+                                                viewModel.formCustomerAddress.value = client.address
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                            tint = if (customerName == client.name) MaterialTheme.colorScheme.primary else Color.Gray
+                                        )
+                                        Text(
+                                            text = client.name,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (customerName == client.name) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (customerName == client.name) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "حذف مشتری",
+                                            tint = Color.Gray,
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { viewModel.deleteCustomer(client) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = customerName,
                         onValueChange = { viewModel.formCustomerName.value = it },
@@ -1062,6 +1132,98 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
     val allInvoices by viewModel.allInvoices.collectAsStateWithLifecycle()
     val invoice = allInvoices.find { it.id == invoiceId }
 
+    var footerPoem by remember(invoiceId) { mutableStateOf(getRandomPersianPoem()) }
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var isSpeakingState by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val speechListener = TextToSpeech.OnInitListener { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.let { textToSpeech ->
+                    val result = textToSpeech.setLanguage(Locale("fa", "IR"))
+                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        textToSpeech.setLanguage(Locale("fa"))
+                    }
+                    
+                    textToSpeech.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {
+                            isSpeakingState = true
+                        }
+                        override fun onDone(utteranceId: String?) {
+                            isSpeakingState = false
+                        }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            isSpeakingState = false
+                        }
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            isSpeakingState = false
+                        }
+                    })
+                }
+            }
+        }
+        val textToSpeechInstance = TextToSpeech(context, speechListener)
+        tts = textToSpeechInstance
+
+        onDispose {
+            textToSpeechInstance.stop()
+            textToSpeechInstance.shutdown()
+        }
+    }
+
+    val speakInvoice: (Invoice) -> Unit = { inv ->
+        tts?.let { speechEngine ->
+            val stringBuilder = StringBuilder()
+            stringBuilder.append("پیش‌نمایش صوتی فاکتور. ")
+            val invoiceNumWords = inv.invoiceNumber.toLongOrNull()?.let { convertToPersianWords(it) } ?: inv.invoiceNumber.toPersianDigits()
+            stringBuilder.append("فاکتور شماره $invoiceNumWords. ")
+            stringBuilder.append("خریدار: ${inv.customerName}. ")
+            if (inv.customerPhone.isNotEmpty()) {
+                stringBuilder.append("تلفن خریدار: ${inv.customerPhone.toPersianDigits()}. ")
+            }
+            stringBuilder.append("تاریخ صدور فاکتور: ${inv.date.toPersianDigits()}. ")
+            
+            stringBuilder.append("اقلام فاکتور به شرح زیر است. ")
+            inv.items.forEachIndexed { index, item ->
+                val itemNumText = convertToPersianWords((index + 1).toLong())
+                stringBuilder.append("مورد $itemNumText: ${item.name}. ")
+                if (item.quantity.trim().isNotEmpty()) {
+                    val qtyDouble = item.quantity.toDoubleOrNull()
+                    val qtyWords = if (qtyDouble != null) convertToPersianWords(qtyDouble.toLong()) else item.quantity.toPersianDigits()
+                    stringBuilder.append("تعداد: $qtyWords ${item.unit}. ")
+                }
+                val unitPriceWords = convertToPersianWords(item.unitPrice.toLong())
+                stringBuilder.append("قیمت واحد: $unitPriceWords تومان. ")
+                val totalPriceWords = convertToPersianWords(item.totalPrice.toLong())
+                stringBuilder.append("قیمت کل: $totalPriceWords تومان. ")
+            }
+            
+            val subtotalWords = convertToPersianWords(inv.subtotal.toLong())
+            stringBuilder.append("جمع کل اقلام فاکتور: $subtotalWords تومان. ")
+            if (inv.discount > 0) {
+                val discountWords = convertToPersianWords(inv.discount.toLong())
+                stringBuilder.append("مبلغ تخفیف: $discountWords تومان. ")
+            }
+            if (inv.taxAmount > 0) {
+                val taxWords = convertToPersianWords(inv.taxAmount.toLong())
+                stringBuilder.append("مالیات: $taxWords تومان. ")
+            }
+            val grandTotalWords = convertToPersianWords(inv.grandTotal.toLong())
+            stringBuilder.append("مبلغ نهایی قابل پرداخت: $grandTotalWords تومان. ")
+            
+            if (inv.sellerName.isNotEmpty()) {
+                stringBuilder.append("صادر کننده: ${inv.sellerName}. ")
+            }
+            stringBuilder.append("با تشکر از خرید شما. ")
+            stringBuilder.append("${footerPoem.firstLine}، ${footerPoem.secondLine}.")
+            
+            val textToSpeak = stringBuilder.toString()
+            speechEngine.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "InvoiceTTS")
+            isSpeakingState = true
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1072,6 +1234,22 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                     }
                 },
                 actions = {
+                    invoice?.let { inv ->
+                        IconButton(onClick = {
+                            if (isSpeakingState) {
+                                tts?.stop()
+                                isSpeakingState = false
+                            } else {
+                                speakInvoice(inv)
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (isSpeakingState) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                                contentDescription = "شنیدن صوتی فاکتور",
+                                tint = if (isSpeakingState) Color.Red else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     IconButton(onClick = { viewModel.navigateTo(Screen.AddEdit(invoiceId)) }) {
                         Icon(imageVector = Icons.Default.Edit, contentDescription = "ویرایش")
                     }
@@ -1380,89 +1558,137 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                     Text("مهر و امضای خریدار", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.Gray)
                                 }
                             }
+
+                            // Random Persian Poem Footer
+                            InvoicePoemFooter(
+                                poem = footerPoem,
+                                onRefreshPoem = {
+                                    footerPoem = getRandomPersianPoem(exclude = footerPoem)
+                                }
+                            )
                         }
                     }
                 }
 
-                // Actions Bottom Bar
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                val shareText = """
-                                    📌 فاکتور فروش شماره ${invoice.invoiceNumber.toPersianDigits()}
-                                    👤 خریدار: ${invoice.customerName}
-                                    📅 تاریخ: ${invoice.date.toPersianDigits()}
-                                    -------------------------
-                                    ${invoice.items.mapIndexed { i, item ->
-                                        val qtyPart = if (item.quantity.trim().isEmpty()) "" else " (${item.quantity.formatQuantity()} ${item.unit})"
-                                        "${(i+1).toString().toPersianDigits()}- ${item.name}$qtyPart : ${item.totalPrice.formatAmount()}"
-                                    }.joinToString("\n")}
-                                    -------------------------
-                                    💵 جمع کل اقلام: ${invoice.subtotal.formatAmount()}
-                                    🎁 تخفیف: ${invoice.discount.formatAmount()}
-                                    📊 مالیات: ${invoice.taxAmount.formatAmount()}
-                                    💰 مبلغ نهایی قابل پرداخت: ${invoice.grandTotal.formatAmount()}
-                                    
-                                    🙏 با تشکر از خرید شما!
-                                """.trimIndent()
-
-                                val sendIntent: Intent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                    type = "text/plain"
-                                }
-                                val shareIntent = Intent.createChooser(sendIntent, "ارسال فاکتور")
-                                context.startActivity(shareIntent)
-                            },
-                            modifier = Modifier.weight(0.9f),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Icon(imageVector = Icons.Default.Share, contentDescription = "ارسال متن", modifier = Modifier.size(14.dp))
-                                Text("ارسال متن", fontSize = 11.sp)
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = { shareInvoicePdf(context, invoice) },
-                            modifier = Modifier.weight(1.1f),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Icon(imageVector = Icons.Default.Share, contentDescription = "اشتراک PDF", modifier = Modifier.size(14.dp))
-                                Text("اشتراک PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-
+                        // Play/Stop Audio Button
                         Button(
-                            onClick = { printInvoice(context, invoice) },
-                            modifier = Modifier.weight(1.2f),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            onClick = {
+                                if (isSpeakingState) {
+                                    tts?.stop()
+                                    isSpeakingState = false
+                                } else {
+                                    speakInvoice(invoice)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSpeakingState) Color(0xFFD32F2F) else MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = if (isSpeakingState) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(imageVector = Icons.Default.Print, contentDescription = "چاپ PDF", modifier = Modifier.size(14.dp))
-                                Text("چاپ / خروجی PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Icon(
+                                    imageVector = if (isSpeakingState) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                                    contentDescription = "شنیدن صوتی فاکتور"
+                                )
+                                Text(
+                                    text = if (isSpeakingState) "توقف خوانش صوتی فاکتور" else "شنیدن صوتی مشخصات فاکتور 🔊",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val shareText = """
+                                        📌 فاکتور فروش شماره ${invoice.invoiceNumber.toPersianDigits()}
+                                        👤 خریدار: ${invoice.customerName}
+                                        📅 تاریخ: ${invoice.date.toPersianDigits()}
+                                        -------------------------
+                                        ${invoice.items.mapIndexed { i, item ->
+                                            val qtyPart = if (item.quantity.trim().isEmpty()) "" else " (${item.quantity.formatQuantity()} ${item.unit})"
+                                            "${(i+1).toString().toPersianDigits()}- ${item.name}$qtyPart : ${item.totalPrice.formatAmount()}"
+                                        }.joinToString("\n")}
+                                        -------------------------
+                                        💵 جمع کل اقلام: ${invoice.subtotal.formatAmount()}
+                                        🎁 تخفیف: ${invoice.discount.formatAmount()}
+                                        📊 مالیات: ${invoice.taxAmount.formatAmount()}
+                                        💰 مبلغ نهایی قابل پرداخت: ${invoice.grandTotal.formatAmount()}
+                                        
+                                        🙏 با تشکر از خرید شما!
+
+                                        « ${footerPoem.firstLine}
+                                        ${footerPoem.secondLine} »
+                                        — ${footerPoem.poet}
+                                    """.trimIndent()
+
+                                    val sendIntent: Intent = Intent().apply {
+                                        action = Intent.ACTION_SEND
+                                        putExtra(Intent.EXTRA_TEXT, shareText)
+                                        type = "text/plain"
+                                    }
+                                    val shareIntent = Intent.createChooser(sendIntent, "ارسال فاکتور")
+                                    context.startActivity(shareIntent)
+                                },
+                                modifier = Modifier.weight(0.9f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Share, contentDescription = "ارسال متن", modifier = Modifier.size(14.dp))
+                                    Text("ارسال متن", fontSize = 11.sp)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { shareInvoicePdf(context, invoice, footerPoem) },
+                                modifier = Modifier.weight(1.1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Share, contentDescription = "اشتراک PDF", modifier = Modifier.size(14.dp))
+                                    Text("اشتراک PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Button(
+                                onClick = { printInvoice(context, invoice, footerPoem) },
+                                modifier = Modifier.weight(1.2f),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Print, contentDescription = "چاپ PDF", modifier = Modifier.size(14.dp))
+                                    Text("چاپ / خروجی PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -1759,6 +1985,54 @@ fun DigitalStamp() {
                 color = Color(0xFF023E8A),
                 fontWeight = FontWeight.Bold
             )
+        }
+    }
+}
+
+@Composable
+fun InvoicePoemFooter(
+    poem: PersianPoem,
+    onRefreshPoem: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFF8FAFE), RoundedCornerShape(8.dp))
+            .border(1.dp, Color(0xFFD6E2F0), RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "« ${poem.firstLine}\n${poem.secondLine} »",
+            fontSize = 11.5.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color(0xFF1B365D),
+            textAlign = TextAlign.Center
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "— ${poem.poet}",
+                fontSize = 10.sp,
+                color = Color.DarkGray,
+                fontWeight = FontWeight.Medium
+            )
+            IconButton(
+                onClick = onRefreshPoem,
+                modifier = Modifier.testTag("refresh_poem_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "تغییر تصادفی شعر",
+                    tint = Color(0xFF1B365D),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

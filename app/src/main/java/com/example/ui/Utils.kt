@@ -42,7 +42,53 @@ fun Double.formatAmountNoCurrency(): String {
     return formatter.format(this).toPersianDigits()
 }
 
-fun printInvoice(context: Context, invoice: Invoice) {
+fun convertToPersianWords(number: Long): String {
+    if (number == 0L) return "صفر"
+    
+    val units = arrayOf("", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه")
+    val teens = arrayOf("ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده")
+    val tens = arrayOf("", "ده", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود")
+    val hundreds = arrayOf("", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد")
+    val steps = arrayOf("", "هزار", "میلیون", "میلیارد", "تریلیون")
+
+    fun convertThreeDigits(n: Int): String {
+        if (n == 0) return ""
+        val res = ArrayList<String>()
+        val h = n / 100
+        val t = (n % 100) / 10
+        val u = n % 10
+
+        if (h > 0) res.add(hundreds[h])
+
+        if (t == 1) {
+            res.add(teens[u])
+        } else {
+            if (t > 1) res.add(tens[t])
+            if (u > 0) res.add(units[u])
+        }
+        return res.joinToString(" و ")
+    }
+
+    var temp = number
+    val groups = ArrayList<String>()
+    var stepIdx = 0
+
+    while (temp > 0) {
+        val group = (temp % 1000).toInt()
+        if (group > 0) {
+            val groupText = convertThreeDigits(group)
+            val stepText = steps[stepIdx]
+            val combined = if (stepText.isNotEmpty()) "$groupText $stepText" else groupText
+            groups.add(0, combined)
+        }
+        temp /= 1000
+        stepIdx++
+    }
+
+    return groups.filter { it.isNotEmpty() }.joinToString(" و ")
+}
+
+fun printInvoice(context: Context, invoice: Invoice, poem: PersianPoem = getRandomPersianPoem()) {
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
     val jobName = "Invoice_${invoice.invoiceNumber}"
 
@@ -61,10 +107,10 @@ fun printInvoice(context: Context, invoice: Invoice) {
     }
 
     // Load the custom styled RTL HTML
-    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice, poem), "text/html", "UTF-8", null)
 }
 
-fun generateInvoiceHtml(invoice: Invoice): String {
+fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPoem()): String {
     val itemsRows = StringBuilder()
     invoice.items.forEachIndexed { index, item ->
         itemsRows.append("""
@@ -187,8 +233,27 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     color: #000000;
                     background-color: #fcfcfc;
                 }
+                .poem-box {
+                    margin-top: 24px;
+                    padding: 12px 16px;
+                    border-top: 1.5px dashed #1B365D;
+                    border-bottom: 1.5px dashed #1B365D;
+                    background-color: #f8fafe;
+                    text-align: center;
+                    border-radius: 4px;
+                }
+                .poem-lines {
+                    font-size: 13px;
+                    color: #1B365D;
+                    line-height: 1.9;
+                }
+                .poem-poet {
+                    font-size: 11px;
+                    color: #555555;
+                    margin-top: 4px;
+                }
                 .footer {
-                    margin-top: 40px;
+                    margin-top: 20px;
                     text-align: center;
                     font-size: 11px;
                     color: #555;
@@ -355,6 +420,13 @@ fun generateInvoiceHtml(invoice: Invoice): String {
                     </div>
                 </div>
 
+                <div class="poem-box">
+                    <div class="poem-lines">
+                        « ${poem.firstLine}<br>${poem.secondLine} »
+                    </div>
+                    <div class="poem-poet">— ${poem.poet}</div>
+                </div>
+
                 <div class="footer">
                     خدمات برق ساختمان امین شیراوند - با تشکر از خرید شما
                 </div>
@@ -364,7 +436,7 @@ fun generateInvoiceHtml(invoice: Invoice): String {
     """.trimIndent()
 }
 
-fun shareInvoicePdf(context: Context, invoice: Invoice) {
+fun shareInvoicePdf(context: Context, invoice: Invoice, poem: PersianPoem = getRandomPersianPoem()) {
     val jobName = "Invoice_${invoice.invoiceNumber}"
     val webView = WebView(context)
     webView.webViewClient = object : WebViewClient() {
@@ -462,6 +534,6 @@ fun shareInvoicePdf(context: Context, invoice: Invoice) {
         }
     }
 
-    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice, poem), "text/html", "UTF-8", null)
 }
 

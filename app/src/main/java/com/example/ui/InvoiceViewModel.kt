@@ -8,6 +8,7 @@ import com.example.data.Invoice
 import com.example.data.InvoiceItem
 import com.example.data.InvoiceRepository
 import com.example.data.SettingsManager
+import com.example.data.Customer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +30,15 @@ sealed interface Screen {
 
 class InvoiceViewModel(application: Application) : AndroidViewModel(application) {
     private val database = AppDatabase.getDatabase(application)
-    private val repository = InvoiceRepository(database.invoiceDao())
+    private val repository = InvoiceRepository(database.invoiceDao(), database.customerDao())
     val settingsManager = SettingsManager(application)
+
+    val allCustomers: StateFlow<List<Customer>> = repository.allCustomers
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
     init {
         // Auto-migration/correction for old incorrect Sheba number
@@ -238,7 +246,48 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 repository.updateInvoice(invoice)
             }
+
+            // Auto-save or update customer information in Room database
+            val cName = invoice.customerName.trim()
+            if (cName.isNotEmpty()) {
+                val customersList = allCustomers.value
+                val existing = customersList.find { it.name.trim().lowercase() == cName.lowercase() }
+                if (existing == null) {
+                    repository.insertCustomer(
+                        Customer(
+                            name = cName,
+                            phone = invoice.customerPhone,
+                            address = invoice.customerAddress
+                        )
+                    )
+                } else if (existing.phone != invoice.customerPhone || existing.address != invoice.customerAddress) {
+                    repository.updateCustomer(
+                        existing.copy(
+                            phone = invoice.customerPhone,
+                            address = invoice.customerAddress,
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                }
+            }
+
             currentScreen.value = Screen.List
+        }
+    }
+
+    fun saveCustomer(customer: Customer) {
+        viewModelScope.launch {
+            if (customer.id == 0) {
+                repository.insertCustomer(customer)
+            } else {
+                repository.updateCustomer(customer)
+            }
+        }
+    }
+
+    fun deleteCustomer(customer: Customer) {
+        viewModelScope.launch {
+            repository.deleteCustomer(customer)
         }
     }
 
