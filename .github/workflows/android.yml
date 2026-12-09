@@ -48,6 +48,9 @@ jobs:
               -dname "CN=Android Debug, O=Android, C=US"
           fi
 
+      - name: Run Unit & Robolectric Health Tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
 

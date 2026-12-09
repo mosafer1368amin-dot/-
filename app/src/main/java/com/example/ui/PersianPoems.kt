@@ -2,11 +2,11 @@ package com.example.ui
 
 data class PersianPoem(
     val firstLine: String,
-    val secondLine: String,
-    val poet: String
+    val secondLine: String = "",
+    val poet: String = ""
 ) {
     val fullText: String
-        get() = "$firstLine\n$secondLine"
+        get() = if (secondLine.isBlank()) firstLine else "$firstLine\n$secondLine"
 }
 
 val persianPoems = listOf(
@@ -31,11 +31,6 @@ val persianPoems = listOf(
         poet = "حافظ"
     ),
     PersianPoem(
-        firstLine = "ما نگوییم بد و میل به ناحق نکنیم",
-        secondLine = "جامه کس سیه و دلق خود ازرق نکنیم",
-        poet = "حافظ"
-    ),
-    PersianPoem(
         firstLine = "به حسن و خلق و وفا کس به یار ما نرسد",
         secondLine = "تو را در این سخن انکار کار ما نرسد",
         poet = "حافظ"
@@ -48,11 +43,6 @@ val persianPoems = listOf(
     PersianPoem(
         firstLine = "بنی‌آدم اعضای یکدیگرند",
         secondLine = "که در آفرینش ز یک گوهرند",
-        poet = "سعدی"
-    ),
-    PersianPoem(
-        firstLine = "برگ درختان سبز در نظر هوشیار",
-        secondLine = "هر ورقش دفتریست معرفت کردگار",
         poet = "سعدی"
     ),
     PersianPoem(
@@ -81,14 +71,29 @@ val persianPoems = listOf(
         poet = "نظامی گنجوی"
     ),
     PersianPoem(
-        firstLine = "زندگی در صدف خویش گهر ساختن است",
-        secondLine = "در دل شعله فرو رفتن و نگداختن است",
-        poet = "اقبال لاهوری"
-    ),
-    PersianPoem(
         firstLine = "چشم‌ها را باید شست",
         secondLine = "جور دیگر باید دید",
         poet = "سهراب سپهری"
+    ),
+    PersianPoem(
+        firstLine = "صداقت، امانت‌داری و خوش‌قولی سرمایه‌ی ماندگار هر کار نیکوست.",
+        poet = "سخن نیک"
+    ),
+    PersianPoem(
+        firstLine = "روشنایی خانه و آرامش خیال شما، افتخار و دلگرمی همیشگی ماست.",
+        poet = "خدمات برق ساختمان"
+    ),
+    PersianPoem(
+        firstLine = "برکت روزی در انصاف، کار تمیز و رضایت قلبی مشتری است.",
+        poet = "ضرب‌المثل ایرانی"
+    ),
+    PersianPoem(
+        firstLine = "کار نیکو کردن از پر کردن است؛ ایمنی و دقت در اجرا اصل نخست ماست.",
+        poet = "پند نیک"
+    ),
+    PersianPoem(
+        firstLine = "از حسن اعتماد و انتخاب شما سپاسگزاریم؛ خانه‌تان همواره پرنور و پرروزی باد.",
+        poet = "با سپاس"
     )
 )
 

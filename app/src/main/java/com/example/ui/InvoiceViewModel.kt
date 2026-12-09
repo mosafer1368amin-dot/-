@@ -9,6 +9,7 @@ import com.example.data.InvoiceItem
 import com.example.data.InvoiceRepository
 import com.example.data.SettingsManager
 import com.example.data.Customer
+import com.example.data.toNormalizedDoubleOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,55 +39,76 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
         )
 
     init {
-        // Auto-migration/correction for old incorrect Sheba number
-        if (settingsManager.bankSheba == "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲" || settingsManager.bankSheba == "IR01200200000009726738642") {
-            settingsManager.bankSheba = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+        // Migrate old default store/bank details to Mohammadreza Shiravand electrical services
+        if (settingsManager.sellerName.isEmpty() ||
+            settingsManager.sellerName == "الکتریکی و سیم‌کشی آریا" ||
+            settingsManager.sellerName == "خدمات برق ساختمان امین شیراوند"
+        ) {
+            settingsManager.sellerName = SettingsManager.DEFAULT_SELLER_NAME
         }
+        if (settingsManager.sellerPhone.isEmpty() ||
+            settingsManager.sellerPhone == "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲"
+        ) {
+            settingsManager.sellerPhone = SettingsManager.DEFAULT_SELLER_PHONE
+        }
+        if (settingsManager.sellerAddress.isEmpty() ||
+            settingsManager.sellerAddress == "تهران، خیابان شریعتی، روبروی مترو صدر"
+        ) {
+            settingsManager.sellerAddress = SettingsManager.DEFAULT_SELLER_ADDRESS
+        }
+        if (settingsManager.bankCardNumber.isEmpty() ||
+            settingsManager.bankCardNumber == "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱" ||
+            settingsManager.bankCardNumber == "6104338601577311"
+        ) {
+            settingsManager.bankCardNumber = SettingsManager.DEFAULT_BANK_CARD
+        }
+        if (settingsManager.bankOwnerName.isEmpty() ||
+            settingsManager.bankOwnerName == "امین شیراوند"
+        ) {
+            settingsManager.bankOwnerName = SettingsManager.DEFAULT_BANK_OWNER
+        }
+        if (settingsManager.bankSheba == "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲" ||
+            settingsManager.bankSheba == "IR01200200000009726738642" ||
+            settingsManager.bankSheba == "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+        ) {
+            settingsManager.bankSheba = ""
+        }
+
         viewModelScope.launch {
             try {
                 val list = repository.allInvoices.first()
                 if (list.isEmpty()) {
-                    if (settingsManager.sellerName.isEmpty() || settingsManager.sellerName == "الکتریکی و سیم‌کشی آریا") {
-                        settingsManager.sellerName = "خدمات برق ساختمان امین شیراوند"
-                        settingsManager.sellerPhone = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲"
-                        settingsManager.sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر"
-                        settingsManager.bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱"
-                        settingsManager.bankSheba = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
-                        settingsManager.bankOwnerName = "امین شیراوند"
-                        settingsManager.showDigitalStamp = true
-                        settingsManager.defaultTax = 0f
-                    }
-                    
                     val sampleInvoice = Invoice(
                         invoiceNumber = "۱۰۶۲",
                         date = getCurrentTodayDate(),
                         customerName = "پروژه مسکونی نما",
                         customerPhone = "۰۹۱۲۰۰۰۰۰۰۰",
                         customerAddress = "تهران، خیابان پاسداران، بوستان پنجم",
-                        sellerName = "خدمات برق ساختمان امین شیراوند",
-                        sellerPhone = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲",
-                        sellerAddress = "تهران، خیابان شریعتی، روبروی مترو صدر",
-                        bankCardNumber = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱",
-                        bankSheba = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲",
-                        bankOwnerName = "امین شیراوند",
+                        sellerName = SettingsManager.DEFAULT_SELLER_NAME,
+                        sellerPhone = SettingsManager.DEFAULT_SELLER_PHONE,
+                        sellerAddress = SettingsManager.DEFAULT_SELLER_ADDRESS,
+                        bankCardNumber = SettingsManager.DEFAULT_BANK_CARD,
+                        bankSheba = "",
+                        bankOwnerName = SettingsManager.DEFAULT_BANK_OWNER,
                         showDigitalStamp = true,
                         items = listOf(
                             InvoiceItem(
                                 id = UUID.randomUUID().toString(),
-                                name = "کابل کشی نما",
+                                name = "سیم‌کشی و کابل‌کشی کامل ساختمان",
                                 quantity = "1",
                                 unitPrice = 15000000.0
                             ),
                             InvoiceItem(
                                 id = UUID.randomUUID().toString(),
-                                name = "نصب چراغ نما",
-                                quantity = "1",
-                                unitPrice = 5000000.0
+                                name = "نصب کلید، پریز و چراغ‌ها",
+                                quantity = "10",
+                                unitPrice = 500000.0,
+                                unit = "عدد"
                             )
                         ),
                         discount = 0.0,
                         taxPercent = 0.0,
-                        notes = "بابت تسویه حساب دستمزد برق‌کشی و نورپردازی نما. تایید خدمات اجرا شده توسط پیمانکار.",
+                        notes = "بابت تسویه حساب دستمزد طراحی، اجرا و نصب برق ساختمان.",
                         timestamp = System.currentTimeMillis()
                     )
                     repository.insertInvoice(sampleInvoice)
@@ -269,8 +291,8 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
             sellerPhone = formSellerPhone.value,
             sellerAddress = formSellerAddress.value,
             items = formItems.value,
-            discount = formDiscount.value.toDoubleOrNull() ?: 0.0,
-            taxPercent = formTaxPercent.value.toDoubleOrNull() ?: 0.0,
+            discount = formDiscount.value.toNormalizedDoubleOrNull() ?: 0.0,
+            taxPercent = formTaxPercent.value.toNormalizedDoubleOrNull() ?: 0.0,
             notes = formNotes.value,
             bankCardNumber = formBankCardNumber.value,
             bankSheba = formBankSheba.value,

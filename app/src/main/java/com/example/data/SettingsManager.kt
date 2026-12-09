@@ -9,16 +9,24 @@ class SettingsManager(context: Context) {
         Context.MODE_PRIVATE
     )
 
+    companion object {
+        const val DEFAULT_SELLER_NAME = "خدمات برق ساختمان محمدرضا شیراوند"
+        const val DEFAULT_SELLER_PHONE = "09901788491"
+        const val DEFAULT_SELLER_ADDRESS = "طراحی • اجرا • نصب • تعمیرات"
+        const val DEFAULT_BANK_CARD = "6104331214388820"
+        const val DEFAULT_BANK_OWNER = "محمدرضا شیراوند"
+    }
+
     var sellerName: String
-        get() = prefs.getString("seller_name", "") ?: ""
+        get() = prefs.getString("seller_name", DEFAULT_SELLER_NAME) ?: DEFAULT_SELLER_NAME
         set(value) = prefs.edit().putString("seller_name", value).apply()
 
     var sellerPhone: String
-        get() = prefs.getString("seller_phone", "") ?: ""
+        get() = prefs.getString("seller_phone", DEFAULT_SELLER_PHONE) ?: DEFAULT_SELLER_PHONE
         set(value) = prefs.edit().putString("seller_phone", value).apply()
 
     var sellerAddress: String
-        get() = prefs.getString("seller_address", "") ?: ""
+        get() = prefs.getString("seller_address", DEFAULT_SELLER_ADDRESS) ?: DEFAULT_SELLER_ADDRESS
         set(value) = prefs.edit().putString("seller_address", value).apply()
 
     var defaultTax: Float
@@ -26,7 +34,7 @@ class SettingsManager(context: Context) {
         set(value) = prefs.edit().putFloat("default_tax", value).apply()
 
     var bankCardNumber: String
-        get() = prefs.getString("bank_card_number", "") ?: ""
+        get() = prefs.getString("bank_card_number", DEFAULT_BANK_CARD) ?: DEFAULT_BANK_CARD
         set(value) = prefs.edit().putString("bank_card_number", value).apply()
 
     var bankSheba: String
@@ -34,7 +42,7 @@ class SettingsManager(context: Context) {
         set(value) = prefs.edit().putString("bank_sheba", value).apply()
 
     var bankOwnerName: String
-        get() = prefs.getString("bank_owner_name", "") ?: ""
+        get() = prefs.getString("bank_owner_name", DEFAULT_BANK_OWNER) ?: DEFAULT_BANK_OWNER
         set(value) = prefs.edit().putString("bank_owner_name", value).apply()
 
     var showDigitalStamp: Boolean

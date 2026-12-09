@@ -13,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.example.R
 import com.example.data.Invoice
 import java.io.File
 import java.text.DecimalFormat
@@ -88,12 +89,32 @@ fun convertToPersianWords(number: Long): String {
     return groups.filter { it.isNotEmpty() }.joinToString(" و ")
 }
 
+private fun ensureStampFileInCache(context: Context): File? {
+    return try {
+        val stampFile = File(context.cacheDir, "stamp_mohammadreza.png")
+        if (!stampFile.exists() || stampFile.length() == 0L) {
+            context.resources.openRawResource(R.drawable.stamp_mohammadreza).use { input ->
+                stampFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+        }
+        stampFile
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
+}
+
 fun printInvoice(context: Context, invoice: Invoice, poem: PersianPoem = getRandomPersianPoem()) {
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
     val jobName = "Invoice_${invoice.invoiceNumber}"
+    val stampFile = ensureStampFileInCache(context)
+    val baseUrl = if (stampFile != null) "file://${context.cacheDir.absolutePath}/" else null
 
     // Create a WebView to load the HTML content
     val webView = WebView(context)
+    webView.settings.allowFileAccess = true
     webView.webViewClient = object : WebViewClient() {
         override fun onPageFinished(view: WebView?, url: String?) {
             // Print the document when loading is finished
@@ -107,10 +128,29 @@ fun printInvoice(context: Context, invoice: Invoice, poem: PersianPoem = getRand
     }
 
     // Load the custom styled RTL HTML
-    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice, poem), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(
+        baseUrl,
+        generateInvoiceHtml(invoice, poem, stampImageSrc = stampFile?.name),
+        "text/html",
+        "UTF-8",
+        null
+    )
 }
 
-fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPoem()): String {
+fun generateInvoiceHtml(
+    context: Context,
+    invoice: Invoice,
+    poem: PersianPoem = getRandomPersianPoem()
+): String {
+    val stampFile = ensureStampFileInCache(context)
+    return generateInvoiceHtml(invoice, poem, stampImageSrc = stampFile?.name)
+}
+
+fun generateInvoiceHtml(
+    invoice: Invoice,
+    poem: PersianPoem = getRandomPersianPoem(),
+    stampImageSrc: String? = null
+): String {
     val itemsRows = StringBuilder()
     invoice.items.forEachIndexed { index, item ->
         itemsRows.append("""
@@ -317,7 +357,7 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
                         </td>
                         <td width="40%" class="header-title">فاکتور فروش کالا و خدمات</td>
                         <td width="30%" style="text-align: left;">
-                            <strong>خدمات برق ساختمان امین شیراوند</strong>
+                            <strong>خدمات برق ساختمان محمدرضا شیراوند</strong>
                         </td>
                     </tr>
                 </table>
@@ -402,33 +442,39 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
 
                 <div class="signature-section">
                     <div class="signature-box">
-                        ${if (invoice.showDigitalStamp) """
-                        <div class="digital-stamp">
-                            <div>خدمات برق ساختمان</div>
-                            <div class="digital-stamp-line"></div>
-                            <div class="digital-stamp-name">امین شیراوند</div>
-                            <div class="digital-stamp-approved">« تایید شد »</div>
-                            <div class="digital-stamp-line"></div>
-                            <div>تلفن: <span style="direction: ltr; display: inline-block;">۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲</span></div>
-                        </div>
-                        """ else ""}
+                        ${if (invoice.showDigitalStamp) {
+                            if (!stampImageSrc.isNullOrBlank()) {
+                                """<img src="$stampImageSrc" alt="مهر خدمات برق محمدرضا شیراوند" style="width: 175px; height: auto; display: block; margin: 0 auto 8px auto;" />"""
+                            } else {
+                                """
+                                <div class="digital-stamp">
+                                    <div>خدمات برق ساختمان</div>
+                                    <div class="digital-stamp-line"></div>
+                                    <div class="digital-stamp-name">محمدرضا شیراوند</div>
+                                    <div class="digital-stamp-approved">طراحی • اجرا • نصب • تعمیرات</div>
+                                    <div class="digital-stamp-line"></div>
+                                    <div>تلفن: <span style="direction: ltr; display: inline-block;">۰۹۹۰۱۷۸۸۴۹۱</span></div>
+                                </div>
+                                """
+                            }
+                        } else ""}
                         <div class="signature-line">مهر و امضای فروشنده</div>
                     </div>
                     <div class="signature-box">
-                        <div style="height: ${if (invoice.showDigitalStamp) "110px" else "40px"};"></div>
+                        <div style="height: ${if (invoice.showDigitalStamp) "120px" else "40px"};"></div>
                         <div class="signature-line">مهر و امضای خریدار</div>
                     </div>
                 </div>
 
                 <div class="poem-box">
                     <div class="poem-lines">
-                        « ${poem.firstLine}<br>${poem.secondLine} »
+                        « ${if (poem.secondLine.isBlank()) poem.firstLine else "${poem.firstLine}<br>${poem.secondLine}"} »
                     </div>
-                    <div class="poem-poet">— ${poem.poet}</div>
+                    ${if (poem.poet.isNotBlank()) """<div class="poem-poet">— ${poem.poet}</div>""" else ""}
                 </div>
 
                 <div class="footer">
-                    خدمات برق ساختمان امین شیراوند - با تشکر از خرید شما
+                    خدمات برق ساختمان محمدرضا شیراوند - با تشکر از اعتماد و انتخاب شما
                 </div>
             </div>
         </body>
@@ -438,7 +484,10 @@ fun generateInvoiceHtml(invoice: Invoice, poem: PersianPoem = getRandomPersianPo
 
 fun shareInvoicePdf(context: Context, invoice: Invoice, poem: PersianPoem = getRandomPersianPoem()) {
     val jobName = "Invoice_${invoice.invoiceNumber}"
+    val stampFile = ensureStampFileInCache(context)
+    val baseUrl = if (stampFile != null) "file://${context.cacheDir.absolutePath}/" else null
     val webView = WebView(context)
+    webView.settings.allowFileAccess = true
     webView.webViewClient = object : WebViewClient() {
         override fun onPageFinished(view: WebView?, url: String?) {
             try {
@@ -534,6 +583,12 @@ fun shareInvoicePdf(context: Context, invoice: Invoice, poem: PersianPoem = getR
         }
     }
 
-    webView.loadDataWithBaseURL(null, generateInvoiceHtml(invoice, poem), "text/html", "UTF-8", null)
+    webView.loadDataWithBaseURL(
+        baseUrl,
+        generateInvoiceHtml(invoice, poem, stampImageSrc = stampFile?.name),
+        "text/html",
+        "UTF-8",
+        null
+    )
 }
 
