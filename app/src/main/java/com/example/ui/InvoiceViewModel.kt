@@ -39,39 +39,37 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
         )
 
     init {
-        // Migrate old default store/bank details to Mohammadreza Shiravand electrical services
+        // Restore/ensure default store & bank settings for Amin Shiravand electrical services
         if (settingsManager.sellerName.isEmpty() ||
             settingsManager.sellerName == "الکتریکی و سیم‌کشی آریا" ||
-            settingsManager.sellerName == "خدمات برق ساختمان امین شیراوند"
+            settingsManager.sellerName == "خدمات برق ساختمان محمدرضا شیراوند"
         ) {
             settingsManager.sellerName = SettingsManager.DEFAULT_SELLER_NAME
         }
         if (settingsManager.sellerPhone.isEmpty() ||
-            settingsManager.sellerPhone == "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲"
+            settingsManager.sellerPhone == "09901788491"
         ) {
             settingsManager.sellerPhone = SettingsManager.DEFAULT_SELLER_PHONE
         }
         if (settingsManager.sellerAddress.isEmpty() ||
-            settingsManager.sellerAddress == "تهران، خیابان شریعتی، روبروی مترو صدر"
+            settingsManager.sellerAddress == "طراحی • اجرا • نصب • تعمیرات"
         ) {
             settingsManager.sellerAddress = SettingsManager.DEFAULT_SELLER_ADDRESS
         }
         if (settingsManager.bankCardNumber.isEmpty() ||
-            settingsManager.bankCardNumber == "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱" ||
-            settingsManager.bankCardNumber == "6104338601577311"
+            settingsManager.bankCardNumber == "6104331214388820"
         ) {
             settingsManager.bankCardNumber = SettingsManager.DEFAULT_BANK_CARD
         }
         if (settingsManager.bankOwnerName.isEmpty() ||
-            settingsManager.bankOwnerName == "امین شیراوند"
+            settingsManager.bankOwnerName == "محمدرضا شیراوند"
         ) {
             settingsManager.bankOwnerName = SettingsManager.DEFAULT_BANK_OWNER
         }
-        if (settingsManager.bankSheba == "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲" ||
-            settingsManager.bankSheba == "IR01200200000009726738642" ||
-            settingsManager.bankSheba == "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+        if (settingsManager.bankSheba.isEmpty() ||
+            settingsManager.bankSheba == "IR۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
         ) {
-            settingsManager.bankSheba = ""
+            settingsManager.bankSheba = SettingsManager.DEFAULT_BANK_SHEBA
         }
 
         viewModelScope.launch {
@@ -88,7 +86,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                         sellerPhone = SettingsManager.DEFAULT_SELLER_PHONE,
                         sellerAddress = SettingsManager.DEFAULT_SELLER_ADDRESS,
                         bankCardNumber = SettingsManager.DEFAULT_BANK_CARD,
-                        bankSheba = "",
+                        bankSheba = SettingsManager.DEFAULT_BANK_SHEBA,
                         bankOwnerName = SettingsManager.DEFAULT_BANK_OWNER,
                         showDigitalStamp = true,
                         items = listOf(
@@ -108,7 +106,7 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                         ),
                         discount = 0.0,
                         taxPercent = 0.0,
-                        notes = "بابت تسویه حساب دستمزد طراحی، اجرا و نصب برق ساختمان.",
+                        notes = "بابت تسویه حساب دستمزد خدمات برق ساختمان.",
                         timestamp = System.currentTimeMillis()
                     )
                     repository.insertInvoice(sampleInvoice)

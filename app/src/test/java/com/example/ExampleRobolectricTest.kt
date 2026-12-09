@@ -15,16 +15,17 @@ import org.robolectric.annotation.Config
 class ExampleRobolectricTest {
 
     @Test
-    fun readStringFromContext_andDefaultElectricalSettingsMatch() {
+    fun readStringFromContext_andDefaultSettingsMatch() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
         assertEquals("Invoice Generator", appName)
 
         val settings = SettingsManager(context)
-        assertEquals("6104331214388820", settings.bankCardNumber)
-        assertEquals("محمدرضا شیراوند", settings.bankOwnerName)
-        assertEquals("09901788491", settings.sellerPhone)
-        assertEquals("خدمات برق ساختمان محمدرضا شیراوند", settings.sellerName)
+        assertEquals("۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱", settings.bankCardNumber)
+        assertEquals("امین شیراوند", settings.bankOwnerName)
+        assertEquals("۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲", settings.sellerPhone)
+        assertEquals("خدمات برق ساختمان امین شیراوند", settings.sellerName)
+        assertEquals("IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲", settings.bankSheba)
         assertTrue(settings.showDigitalStamp)
     }
 }

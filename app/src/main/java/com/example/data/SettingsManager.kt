@@ -10,11 +10,12 @@ class SettingsManager(context: Context) {
     )
 
     companion object {
-        const val DEFAULT_SELLER_NAME = "خدمات برق ساختمان محمدرضا شیراوند"
-        const val DEFAULT_SELLER_PHONE = "09901788491"
-        const val DEFAULT_SELLER_ADDRESS = "طراحی • اجرا • نصب • تعمیرات"
-        const val DEFAULT_BANK_CARD = "6104331214388820"
-        const val DEFAULT_BANK_OWNER = "محمدرضا شیراوند"
+        const val DEFAULT_SELLER_NAME = "خدمات برق ساختمان امین شیراوند"
+        const val DEFAULT_SELLER_PHONE = "۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲"
+        const val DEFAULT_SELLER_ADDRESS = "تهران، خیابان شریعتی، روبروی مترو صدر"
+        const val DEFAULT_BANK_CARD = "۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱"
+        const val DEFAULT_BANK_SHEBA = "IR۴۲۰۱۲۰۰۲۰۰۰۰۰۰۰۹۷۲۶۷۳۸۶۴۲"
+        const val DEFAULT_BANK_OWNER = "امین شیراوند"
     }
 
     var sellerName: String
@@ -38,7 +39,7 @@ class SettingsManager(context: Context) {
         set(value) = prefs.edit().putString("bank_card_number", value).apply()
 
     var bankSheba: String
-        get() = prefs.getString("bank_sheba", "") ?: ""
+        get() = prefs.getString("bank_sheba", DEFAULT_BANK_SHEBA) ?: DEFAULT_BANK_SHEBA
         set(value) = prefs.edit().putString("bank_sheba", value).apply()
 
     var bankOwnerName: String

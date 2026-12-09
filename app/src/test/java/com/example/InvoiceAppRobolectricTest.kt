@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -12,7 +13,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppDatabase
+import com.example.data.Invoice
 import com.example.data.InvoiceItem
+import com.example.data.SettingsManager
 import com.example.data.toNormalizedDoubleOrNull
 import com.example.ui.InvoiceViewModel
 import com.example.ui.Screen
@@ -20,10 +24,6 @@ import com.example.ui.formatAmount
 import com.example.ui.screens.AddItemDialog
 import com.example.ui.screens.InvoiceAppMain
 import com.example.ui.theme.MyApplicationTheme
-import androidx.compose.ui.test.onAllNodesWithTag
-import com.example.data.AppDatabase
-import com.example.data.Invoice
-import com.example.data.SettingsManager
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,13 +41,13 @@ class InvoiceAppRobolectricTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun viewModel_supportsManualRows_individualRowEditing_andTomanCalculation() {
+    fun viewModel_supportsRowEditing_andTomanCalculation() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val viewModel = InvoiceViewModel(app)
 
-        assertEquals("6104331214388820", viewModel.settingsManager.bankCardNumber)
-        assertEquals("محمدرضا شیراوند", viewModel.settingsManager.bankOwnerName)
-        assertEquals("09901788491", viewModel.settingsManager.sellerPhone)
+        assertEquals("۶۱۰۴۳۳۸۶۰۱۵۷۷۳۱۱", viewModel.settingsManager.bankCardNumber)
+        assertEquals("امین شیراوند", viewModel.settingsManager.bankOwnerName)
+        assertEquals("۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲", viewModel.settingsManager.sellerPhone)
 
         viewModel.addItemToForm(
             name = "سیم‌کشی سالن",
@@ -77,7 +77,7 @@ class InvoiceAppRobolectricTest {
     }
 
     @Test
-    fun addItemDialog_allowsFreeFormManualRowWithZeroOrEmptyPrice() {
+    fun addItemDialog_confirmsRowWithPositivePrice() {
         var confirmedItem: InvoiceItem? = null
         composeTestRule.setContent {
             MyApplicationTheme {
@@ -86,7 +86,7 @@ class InvoiceAppRobolectricTest {
                         onDismiss = {},
                         onConfirm = { name, qty, price, unit ->
                             confirmedItem = InvoiceItem(
-                                id = "manual-1",
+                                id = "row-edit-1",
                                 name = name,
                                 quantity = qty,
                                 unitPrice = price,
@@ -99,28 +99,30 @@ class InvoiceAppRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("item_name_input").performScrollTo().performTextInput("توضیحات دلخواه برقکار")
+        composeTestRule.onNodeWithTag("item_name_input").performScrollTo().performTextInput("نصب کلید و پریز")
+        composeTestRule.onNodeWithTag("item_price_input").performScrollTo().performTextInput("35000")
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("confirm_item_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
-        assertEquals("توضیحات دلخواه برقکار", confirmedItem?.name)
-        assertEquals(0.0, confirmedItem?.unitPrice ?: -1.0, 0.01)
+        assertEquals("نصب کلید و پریز", confirmedItem?.name)
+        assertEquals(35000.0, confirmedItem?.unitPrice ?: 0.0, 0.01)
     }
 
     @Test
-    fun appMain_displaysBranding_detailStamp_andPoemRefresh() {
+    fun appMain_displaysPreviousTitle_digitalStamp_andPoemRefresh() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val insertedId = runBlocking {
             AppDatabase.getDatabase(app).invoiceDao().insertInvoice(
                 Invoice(
                     invoiceNumber = "2025",
                     date = "1405/09/08",
-                    customerName = "مشتری تست سلامت",
+                    customerName = "مشتری تست",
                     sellerName = SettingsManager.DEFAULT_SELLER_NAME,
                     sellerPhone = SettingsManager.DEFAULT_SELLER_PHONE,
                     sellerAddress = SettingsManager.DEFAULT_SELLER_ADDRESS,
                     bankCardNumber = SettingsManager.DEFAULT_BANK_CARD,
+                    bankSheba = SettingsManager.DEFAULT_BANK_SHEBA,
                     bankOwnerName = SettingsManager.DEFAULT_BANK_OWNER,
                     showDigitalStamp = true,
                     items = listOf(
@@ -144,7 +146,7 @@ class InvoiceAppRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("خدمات برق محمدرضا شیراوند").assertIsDisplayed()
+        composeTestRule.onNodeWithText("فاکتور ساز همراه").assertIsDisplayed()
 
         composeTestRule.runOnUiThread {
             viewModel.navigateTo(Screen.Detail(insertedId))

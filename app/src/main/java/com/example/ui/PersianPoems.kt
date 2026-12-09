@@ -2,12 +2,9 @@ package com.example.ui
 
 data class PersianPoem(
     val firstLine: String,
-    val secondLine: String = "",
-    val poet: String = ""
-) {
-    val fullText: String
-        get() = if (secondLine.isBlank()) firstLine else "$firstLine\n$secondLine"
-}
+    val secondLine: String,
+    val poet: String
+)
 
 val persianPoems = listOf(
     PersianPoem(
@@ -74,26 +71,6 @@ val persianPoems = listOf(
         firstLine = "چشم‌ها را باید شست",
         secondLine = "جور دیگر باید دید",
         poet = "سهراب سپهری"
-    ),
-    PersianPoem(
-        firstLine = "صداقت، امانت‌داری و خوش‌قولی سرمایه‌ی ماندگار هر کار نیکوست.",
-        poet = "سخن نیک"
-    ),
-    PersianPoem(
-        firstLine = "روشنایی خانه و آرامش خیال شما، افتخار و دلگرمی همیشگی ماست.",
-        poet = "خدمات برق ساختمان"
-    ),
-    PersianPoem(
-        firstLine = "برکت روزی در انصاف، کار تمیز و رضایت قلبی مشتری است.",
-        poet = "ضرب‌المثل ایرانی"
-    ),
-    PersianPoem(
-        firstLine = "کار نیکو کردن از پر کردن است؛ ایمنی و دقت در اجرا اصل نخست ماست.",
-        poet = "پند نیک"
-    ),
-    PersianPoem(
-        firstLine = "از حسن اعتماد و انتخاب شما سپاسگزاریم؛ خانه‌تان همواره پرنور و پرروزی باد.",
-        poet = "با سپاس"
     )
 )
 

@@ -102,7 +102,7 @@ fun ListScreen(viewModel: InvoiceViewModel) {
             TopAppBar(
                 title = {
                     Text(
-                        "خدمات برق محمدرضا شیراوند",
+                        "فاکتور ساز همراه",
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
@@ -666,7 +666,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("درج مهر در فاکتور", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(
-                                "مهر خدمات برق محمدرضا شیراوند بدون تغییر در پایین پیش‌نمایش و فایل PDF فاکتور درج گردد.",
+                                "مهر خدمات برق ساختمان امین شیراوند بدون تغییر در پایین پیش‌نمایش و فایل PDF فاکتور درج گردد.",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 lineHeight = 16.sp
@@ -915,7 +915,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "در انتهای هر فاکتور، یک جمله یا بیت شعر به‌صورت خودکار و تصادفی درج می‌شود.",
+                        text = "در انتهای هر فاکتور، یک بیت شعر به‌صورت خودکار و تصادفی درج می‌شود.",
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp
@@ -1191,15 +1191,14 @@ fun AddItemDialog(
                     Button(
                         onClick = {
                             val qty = itemQty.trim()
-                            val rawPrice = itemPrice.trim()
-                            val parsedPrice = if (rawPrice.isEmpty()) 0.0 else rawPrice.toNormalizedDoubleOrNull()
+                            val price = itemPrice.toNormalizedDoubleOrNull() ?: 0.0
                             val unitStr = if (qty.isEmpty()) itemUnit.trim() else itemUnit.trim().ifEmpty { "عدد" }
                             if (itemName.trim().isEmpty()) {
-                                Toast.makeText(context, "لطفاً شرح کالا یا خدمات را وارد کنید", Toast.LENGTH_SHORT).show()
-                            } else if (parsedPrice == null || parsedPrice < 0.0) {
+                                Toast.makeText(context, "لطفاً شرح کالا را وارد کنید", Toast.LENGTH_SHORT).show()
+                            } else if (price <= 0.0) {
                                 Toast.makeText(context, "لطفاً قیمت واحد معتبری وارد کنید", Toast.LENGTH_SHORT).show()
                             } else {
-                                onConfirm(itemName.trim(), qty, parsedPrice, unitStr)
+                                onConfirm(itemName.trim(), qty, price, unitStr)
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -1309,11 +1308,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                 stringBuilder.append("صادر کننده: ${inv.sellerName}. ")
             }
             stringBuilder.append("با تشکر از خرید شما. ")
-            if (footerPoem.secondLine.isBlank()) {
-                stringBuilder.append("${footerPoem.firstLine}.")
-            } else {
-                stringBuilder.append("${footerPoem.firstLine}، ${footerPoem.secondLine}.")
-            }
+            stringBuilder.append("${footerPoem.firstLine}، ${footerPoem.secondLine}.")
             
             val textToSpeak = stringBuilder.toString()
             speechEngine.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "InvoiceTTS")
@@ -1420,7 +1415,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                         .padding(vertical = 4.dp, horizontal = 16.dp)
                                 )
                                 Text(
-                                    "خدمات برق ساختمان محمدرضا شیراوند",
+                                    "خدمات برق ساختمان امین شیراوند",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.DarkGray
@@ -1732,19 +1727,6 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    val poemShareBlock = buildString {
-                                        append("« ")
-                                        append(footerPoem.firstLine)
-                                        if (footerPoem.secondLine.isNotBlank()) {
-                                            append("\n")
-                                            append(footerPoem.secondLine)
-                                        }
-                                        append(" »")
-                                        if (footerPoem.poet.isNotBlank()) {
-                                            append("\n— ")
-                                            append(footerPoem.poet)
-                                        }
-                                    }
                                     val shareText = """
                                         📌 فاکتور فروش شماره ${invoice.invoiceNumber.toPersianDigits()}
                                         👤 خریدار: ${invoice.customerName}
@@ -1760,9 +1742,11 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                         📊 مالیات: ${invoice.taxAmount.formatAmount()}
                                         💰 مبلغ نهایی قابل پرداخت: ${invoice.grandTotal.formatAmount()}
                                         
-                                        🙏 با تشکر از اعتماد شما!
+                                        🙏 با تشکر از خرید شما!
 
-                                        $poemShareBlock
+                                        « ${footerPoem.firstLine}
+                                        ${footerPoem.secondLine} »
+                                        — ${footerPoem.poet}
                                     """.trimIndent()
 
                                     val sendIntent: Intent = Intent().apply {
@@ -2031,7 +2015,7 @@ fun SettingsScreen(viewModel: InvoiceViewModel) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("درج مهر در فاکتور چاپی", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
-                            "مهر خدمات برق محمدرضا شیراوند بدون تغییر به طور خودکار در پایین پیش‌نمایش و فایل PDF فاکتور درج گردد.",
+                            "مهر خدمات برق ساختمان امین شیراوند بدون تغییر به طور خودکار در پایین پیش‌نمایش و فایل PDF فاکتور درج گردد.",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
@@ -2086,8 +2070,8 @@ fun SectionHeader(title: String) {
 @Composable
 fun DigitalStamp() {
     Image(
-        painter = painterResource(id = R.drawable.stamp_mohammadreza),
-        contentDescription = "مهر خدمات برق محمدرضا شیراوند",
+        painter = painterResource(id = R.drawable.stamp_amin),
+        contentDescription = "مهر خدمات برق ساختمان امین شیراوند",
         contentScale = ContentScale.Fit,
         modifier = Modifier
             .width(156.dp)
@@ -2112,11 +2096,7 @@ fun InvoicePoemFooter(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = if (poem.secondLine.isBlank()) {
-                "« ${poem.firstLine} »"
-            } else {
-                "« ${poem.firstLine}\n${poem.secondLine} »"
-            },
+            text = "« ${poem.firstLine}\n${poem.secondLine} »",
             fontSize = 12.5.sp,
             lineHeight = 22.sp,
             fontWeight = FontWeight.Bold,
@@ -2128,21 +2108,19 @@ fun InvoicePoemFooter(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (poem.poet.isNotBlank()) {
-                Text(
-                    text = "— ${poem.poet}",
-                    fontSize = 11.sp,
-                    color = Color(0xFF334E68),
-                    fontWeight = FontWeight.Medium
-                )
-            }
+            Text(
+                text = "— ${poem.poet}",
+                fontSize = 11.sp,
+                color = Color(0xFF334E68),
+                fontWeight = FontWeight.Medium
+            )
             IconButton(
                 onClick = onRefreshPoem,
                 modifier = Modifier.testTag("refresh_poem_button")
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "تغییر تصادفی شعر یا جمله",
+                    contentDescription = "تغییر تصادفی شعر",
                     tint = Color(0xFF1B365D),
                     modifier = Modifier.size(18.dp)
                 )

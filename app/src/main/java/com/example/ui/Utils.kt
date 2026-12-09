@@ -91,9 +91,9 @@ fun convertToPersianWords(number: Long): String {
 
 private fun ensureStampFileInCache(context: Context): File? {
     return try {
-        val stampFile = File(context.cacheDir, "stamp_mohammadreza.png")
+        val stampFile = File(context.cacheDir, "stamp_amin.png")
         if (!stampFile.exists() || stampFile.length() == 0L) {
-            context.resources.openRawResource(R.drawable.stamp_mohammadreza).use { input ->
+            context.resources.openRawResource(R.drawable.stamp_amin).use { input ->
                 stampFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
@@ -357,7 +357,7 @@ fun generateInvoiceHtml(
                         </td>
                         <td width="40%" class="header-title">فاکتور فروش کالا و خدمات</td>
                         <td width="30%" style="text-align: left;">
-                            <strong>خدمات برق ساختمان محمدرضا شیراوند</strong>
+                            <strong>خدمات برق ساختمان امین شیراوند</strong>
                         </td>
                     </tr>
                 </table>
@@ -444,16 +444,16 @@ fun generateInvoiceHtml(
                     <div class="signature-box">
                         ${if (invoice.showDigitalStamp) {
                             if (!stampImageSrc.isNullOrBlank()) {
-                                """<img src="$stampImageSrc" alt="مهر خدمات برق محمدرضا شیراوند" style="width: 175px; height: auto; display: block; margin: 0 auto 8px auto;" />"""
+                                """<img src="$stampImageSrc" alt="مهر خدمات برق ساختمان امین شیراوند" style="width: 175px; height: auto; display: block; margin: 0 auto 8px auto;" />"""
                             } else {
                                 """
                                 <div class="digital-stamp">
                                     <div>خدمات برق ساختمان</div>
                                     <div class="digital-stamp-line"></div>
-                                    <div class="digital-stamp-name">محمدرضا شیراوند</div>
-                                    <div class="digital-stamp-approved">طراحی • اجرا • نصب • تعمیرات</div>
+                                    <div class="digital-stamp-name">امـیـن شـیـراونـد</div>
+                                    <div class="digital-stamp-approved">« تــایــیــد شــد »</div>
                                     <div class="digital-stamp-line"></div>
-                                    <div>تلفن: <span style="direction: ltr; display: inline-block;">۰۹۹۰۱۷۸۸۴۹۱</span></div>
+                                    <div>تلفن: <span style="direction: ltr; display: inline-block;">۰۹۱۹۶۶۴۱۶۹۲ - ۰۹۲۳۲۸۶۱۹۷۲</span></div>
                                 </div>
                                 """
                             }
@@ -461,20 +461,20 @@ fun generateInvoiceHtml(
                         <div class="signature-line">مهر و امضای فروشنده</div>
                     </div>
                     <div class="signature-box">
-                        <div style="height: ${if (invoice.showDigitalStamp) "120px" else "40px"};"></div>
+                        <div style="height: ${if (invoice.showDigitalStamp) (if (!stampImageSrc.isNullOrBlank()) "120px" else "88px") else "40px"};"></div>
                         <div class="signature-line">مهر و امضای خریدار</div>
                     </div>
                 </div>
 
                 <div class="poem-box">
                     <div class="poem-lines">
-                        « ${if (poem.secondLine.isBlank()) poem.firstLine else "${poem.firstLine}<br>${poem.secondLine}"} »
+                        « ${poem.firstLine}<br>${poem.secondLine} »
                     </div>
-                    ${if (poem.poet.isNotBlank()) """<div class="poem-poet">— ${poem.poet}</div>""" else ""}
+                    <div class="poem-poet">— ${poem.poet}</div>
                 </div>
 
                 <div class="footer">
-                    خدمات برق ساختمان محمدرضا شیراوند - با تشکر از اعتماد و انتخاب شما
+                    خدمات برق ساختمان امین شیراوند - با تشکر از اعتماد و خرید شما
                 </div>
             </div>
         </body>

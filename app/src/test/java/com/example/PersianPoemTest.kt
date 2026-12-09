@@ -23,7 +23,7 @@ import java.io.File
 class PersianPoemTest {
 
     @Test
-    fun getRandomPersianPoem_excludesPreviousItemWhenProvided() {
+    fun getRandomPersianPoem_excludesPreviousPoemWhenProvided() {
         val first = persianPoems.first()
         repeat(20) {
             val next = getRandomPersianPoem(exclude = first)
@@ -32,7 +32,7 @@ class PersianPoemTest {
     }
 
     @Test
-    fun generateInvoiceHtml_includesRandomPoemOrSentence_toman_card_and_unmodifiedStamp() {
+    fun generateInvoiceHtml_includesRandomPoem_toman_andUnmodifiedAminStamp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val invoice = Invoice(
             invoiceNumber = "1001",
@@ -41,6 +41,7 @@ class PersianPoemTest {
             sellerName = SettingsManager.DEFAULT_SELLER_NAME,
             sellerPhone = SettingsManager.DEFAULT_SELLER_PHONE,
             bankCardNumber = SettingsManager.DEFAULT_BANK_CARD,
+            bankSheba = SettingsManager.DEFAULT_BANK_SHEBA,
             bankOwnerName = SettingsManager.DEFAULT_BANK_OWNER,
             showDigitalStamp = true,
             items = listOf(
@@ -56,21 +57,20 @@ class PersianPoemTest {
 
         val html = generateInvoiceHtml(context, invoice)
 
-        val hasPoemOrSentence = persianPoems.any { poem ->
+        val hasPoem = persianPoems.any { poem ->
             html.contains(poem.firstLine) &&
-                (poem.secondLine.isBlank() || html.contains(poem.secondLine))
+                html.contains(poem.secondLine) &&
+                html.contains(poem.poet)
         }
-        assertTrue("Generated invoice HTML should contain a poem or sentence from persianPoems", hasPoemOrSentence)
+        assertTrue("Generated invoice HTML should contain a poem from persianPoems", hasPoem)
         assertTrue("Generated invoice HTML should use Toman currency", html.contains("تومان"))
         assertFalse("Generated invoice HTML should not use Rial currency", html.contains("ریال"))
-        assertTrue("Generated invoice HTML should include card number", html.contains("۶۱۰۴-۳۳۱۲-۱۴۳۸-۸۸۲۰"))
-        assertTrue("Generated invoice HTML should include card owner", html.contains("محمدرضا شیراوند"))
-        assertTrue("Generated invoice HTML should include phone", html.contains("۰۹۹۰۱۷۸۸۴۹۱"))
-        assertTrue("Generated invoice HTML should embed exact stamp image", html.contains("<img src=\"stamp_mohammadreza.png\""))
+        assertTrue("Generated invoice HTML should include card number", html.contains("۶۱۰۴-۳۳۸۶-۰۱۵۷-۷۳۱۱"))
+        assertTrue("Generated invoice HTML should embed exact Amin Shiravand stamp image", html.contains("<img src=\"stamp_amin.png\""))
 
-        val cachedStamp = File(context.cacheDir, "stamp_mohammadreza.png")
+        val cachedStamp = File(context.cacheDir, "stamp_amin.png")
         assertTrue("Cached stamp file must exist", cachedStamp.exists())
-        val expectedBytes = context.resources.openRawResource(R.drawable.stamp_mohammadreza).use { it.readBytes() }
-        assertArrayEquals("Cached stamp PNG must match original asset bytes without modification", expectedBytes, cachedStamp.readBytes())
+        val expectedBytes = context.resources.openRawResource(R.drawable.stamp_amin).use { it.readBytes() }
+        assertArrayEquals("Cached stamp PNG must match uploaded asset bytes without modification", expectedBytes, cachedStamp.readBytes())
     }
 }
