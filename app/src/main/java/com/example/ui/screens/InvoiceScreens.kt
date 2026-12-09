@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Invoice
 import com.example.data.InvoiceItem
 import com.example.data.extractDouble
+import com.example.data.toNormalizedDoubleOrNull
 import com.example.ui.InvoiceViewModel
 import com.example.ui.Screen
 import com.example.ui.formatAmount
@@ -376,6 +377,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
     val showDigitalStamp by viewModel.formShowDigitalStamp.collectAsStateWithLifecycle()
 
     var showAddItemDialog by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<InvoiceItem?>(null) }
     var showShamsiDatePicker by remember { mutableStateOf(false) }
 
     if (showShamsiDatePicker) {
@@ -715,7 +717,9 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
+                                    .clickable { editingItem = item }
+                                    .padding(vertical = 8.dp)
+                                    .testTag("invoice_form_item_row_$idx"),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -738,7 +742,7 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
                                         item.totalPrice.formatAmount(),
@@ -746,7 +750,21 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.secondary
                                     )
-                                    IconButton(onClick = { viewModel.removeItemFromForm(item.id) }) {
+                                    IconButton(
+                                        onClick = { editingItem = item },
+                                        modifier = Modifier.testTag("edit_item_button_$idx")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "ویرایش ردیف",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { viewModel.removeItemFromForm(item.id) },
+                                        modifier = Modifier.testTag("delete_item_button_$idx")
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "حذف آیتم",
@@ -940,17 +958,42 @@ fun AddEditScreen(viewModel: InvoiceViewModel, invoiceId: Int?) {
             }
         )
     }
+
+    // Edit Single Item Dialog
+    editingItem?.let { itemToEdit ->
+        AddItemDialog(
+            initialItem = itemToEdit,
+            onDismiss = { editingItem = null },
+            onConfirm = { name, qty, price, unit ->
+                viewModel.updateItemInForm(itemToEdit.id, name, qty, price, unit)
+                editingItem = null
+            }
+        )
+    }
 }
 
 @Composable
 fun AddItemDialog(
+    initialItem: InvoiceItem? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, qty: String, price: Double, unit: String) -> Unit
 ) {
-    var itemName by remember { mutableStateOf("") }
-    var itemQty by remember { mutableStateOf("1") }
-    var itemUnit by remember { mutableStateOf("عدد") }
-    var itemPrice by remember { mutableStateOf("") }
+    val isEditMode = initialItem != null
+    val initialPriceStr = remember(initialItem?.id) {
+        if (initialItem != null) {
+            if (initialItem.unitPrice % 1.0 == 0.0) {
+                initialItem.unitPrice.toLong().toString()
+            } else {
+                initialItem.unitPrice.toString()
+            }
+        } else {
+            ""
+        }
+    }
+    var itemName by remember(initialItem?.id) { mutableStateOf(initialItem?.name ?: "") }
+    var itemQty by remember(initialItem?.id) { mutableStateOf(initialItem?.quantity ?: "1") }
+    var itemUnit by remember(initialItem?.id) { mutableStateOf(initialItem?.unit ?: "عدد") }
+    var itemPrice by remember(initialItem?.id) { mutableStateOf(initialPriceStr) }
     val context = LocalContext.current
 
     Dialog(onDismissRequest = onDismiss) {
@@ -962,11 +1005,12 @@ fun AddItemDialog(
             Column(
                 modifier = Modifier
                     .padding(24.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    "افزودن ردیف کالا یا خدمت",
+                    text = if (isEditMode) "ویرایش ردیف کالا یا خدمت" else "افزودن ردیف کالا یا خدمت",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.primary
@@ -977,7 +1021,9 @@ fun AddItemDialog(
                     onValueChange = { itemName = it },
                     label = { Text("شرح کالا یا خدمات") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("item_name_input")
                 )
 
                 Text(
@@ -1033,14 +1079,18 @@ fun AddItemDialog(
                         onValueChange = { itemQty = it },
                         label = { Text("تعداد / مقدار") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("item_qty_input")
                     )
                     OutlinedTextField(
                         value = itemUnit,
                         onValueChange = { itemUnit = it },
                         label = { Text("واحد (مثلاً: متر، عدد)") },
                         singleLine = true,
-                        modifier = Modifier.weight(1.2f)
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .testTag("item_unit_input")
                     )
                 }
 
@@ -1081,12 +1131,14 @@ fun AddItemDialog(
                     label = { Text("قیمت واحد (تومان)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("item_price_input")
                 )
 
                 // Auto-calculation of item total price inside the dialog
                 val qtyVal = itemQty.extractDouble()
-                val priceVal = itemPrice.toDoubleOrNull() ?: 0.0
+                val priceVal = itemPrice.toNormalizedDoubleOrNull() ?: 0.0
                 val rowTotal = qtyVal * priceVal
                 if (rowTotal > 0.0) {
                     Card(
@@ -1124,26 +1176,30 @@ fun AddItemDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("cancel_item_button")
+                    ) {
                         Text("انصراف")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
                             val qty = itemQty.trim()
-                            val price = itemPrice.toDoubleOrNull() ?: 0.0
+                            val price = itemPrice.toNormalizedDoubleOrNull() ?: 0.0
                             val unitStr = if (qty.isEmpty()) itemUnit.trim() else itemUnit.trim().ifEmpty { "عدد" }
                             if (itemName.trim().isEmpty()) {
                                 Toast.makeText(context, "لطفاً شرح کالا را وارد کنید", Toast.LENGTH_SHORT).show()
                             } else if (price <= 0.0) {
                                 Toast.makeText(context, "لطفاً قیمت واحد معتبری وارد کنید", Toast.LENGTH_SHORT).show()
                             } else {
-                                onConfirm(itemName, qty, price, unitStr)
+                                onConfirm(itemName.trim(), qty, price, unitStr)
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.testTag("confirm_item_button")
                     ) {
-                        Text("افزودن")
+                        Text(if (isEditMode) "ذخیره تغییرات" else "افزودن")
                     }
                 }
             }
@@ -1162,6 +1218,7 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
     val invoice = allInvoices.find { it.id == invoiceId }
 
     var footerPoem by remember(invoiceId) { mutableStateOf(getRandomPersianPoem()) }
+    var editingDetailItem by remember { mutableStateOf<InvoiceItem?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var isSpeakingState by remember { mutableStateOf(false) }
 
@@ -1385,13 +1442,25 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
 
                             // Table Header & Rows (Unified continuous grid style)
                             Column {
-                                Text(
-                                    "مشخصات کالا یا خدمات معامله",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(bottom = 6.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "مشخصات کالا یا خدمات معامله",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        "برای ویرایش هر سطر لمس کنید",
+                                        fontSize = 9.5.sp,
+                                        color = Color.Gray
+                                    )
+                                }
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1422,7 +1491,9 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(IntrinsicSize.Min),
+                                                .height(IntrinsicSize.Min)
+                                                .clickable { editingDetailItem = item }
+                                                .testTag("detail_item_row_$index"),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
@@ -1725,6 +1796,27 @@ fun DetailScreen(viewModel: InvoiceViewModel, invoiceId: Int) {
                 }
             }
         }
+    }
+
+    val currentInvoice = invoice
+    val itemToEdit = editingDetailItem
+    if (currentInvoice != null && itemToEdit != null) {
+        AddItemDialog(
+            initialItem = itemToEdit,
+            onDismiss = { editingDetailItem = null },
+            onConfirm = { name, qty, price, unit ->
+                viewModel.updateInvoiceItemDirect(
+                    invoice = currentInvoice,
+                    itemId = itemToEdit.id,
+                    name = name,
+                    quantity = qty,
+                    unitPrice = price,
+                    unit = unit
+                )
+                editingDetailItem = null
+                Toast.makeText(context, "ردیف با موفقیت ویرایش شد", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 }
 

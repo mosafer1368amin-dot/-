@@ -173,26 +173,24 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
                 formShowDigitalStamp.value = settingsManager.showDigitalStamp
             } else {
                 // Load existing invoice
-                repository.getInvoiceById(invoiceId).collect { invoice ->
-                    invoice?.let {
-                        formId.value = it.id
-                        formInvoiceNumber.value = it.invoiceNumber
-                        formDate.value = it.date
-                        formCustomerName.value = it.customerName
-                        formCustomerPhone.value = it.customerPhone
-                        formCustomerAddress.value = it.customerAddress
-                        formSellerName.value = it.sellerName
-                        formSellerPhone.value = it.sellerPhone
-                        formSellerAddress.value = it.sellerAddress
-                        formItems.value = it.items
-                        formDiscount.value = it.discount.toInt().toString()
-                        formTaxPercent.value = it.taxPercent.toInt().toString()
-                        formNotes.value = it.notes
-                        formBankCardNumber.value = it.bankCardNumber
-                        formBankSheba.value = it.bankSheba
-                        formBankOwnerName.value = it.bankOwnerName
-                        formShowDigitalStamp.value = it.showDigitalStamp
-                    }
+                repository.getInvoiceById(invoiceId).first()?.let {
+                    formId.value = it.id
+                    formInvoiceNumber.value = it.invoiceNumber
+                    formDate.value = it.date
+                    formCustomerName.value = it.customerName
+                    formCustomerPhone.value = it.customerPhone
+                    formCustomerAddress.value = it.customerAddress
+                    formSellerName.value = it.sellerName
+                    formSellerPhone.value = it.sellerPhone
+                    formSellerAddress.value = it.sellerAddress
+                    formItems.value = it.items
+                    formDiscount.value = it.discount.toInt().toString()
+                    formTaxPercent.value = it.taxPercent.toInt().toString()
+                    formNotes.value = it.notes
+                    formBankCardNumber.value = it.bankCardNumber
+                    formBankSheba.value = it.bankSheba
+                    formBankOwnerName.value = it.bankOwnerName
+                    formShowDigitalStamp.value = it.showDigitalStamp
                 }
             }
         }
@@ -208,6 +206,49 @@ class InvoiceViewModel(application: Application) : AndroidViewModel(application)
             unit = unit
         )
         formItems.value = formItems.value + newItem
+    }
+
+    // Update a single item in active form
+    fun updateItemInForm(itemId: String, name: String, quantity: String, unitPrice: Double, unit: String) {
+        formItems.value = formItems.value.map { item ->
+            if (item.id == itemId) {
+                item.copy(
+                    name = name,
+                    quantity = quantity,
+                    unitPrice = unitPrice,
+                    unit = unit
+                )
+            } else {
+                item
+            }
+        }
+    }
+
+    // Update a single item directly inside a saved invoice
+    fun updateInvoiceItemDirect(
+        invoice: Invoice,
+        itemId: String,
+        name: String,
+        quantity: String,
+        unitPrice: Double,
+        unit: String
+    ) {
+        val updatedItems = invoice.items.map { item ->
+            if (item.id == itemId) {
+                item.copy(
+                    name = name,
+                    quantity = quantity,
+                    unitPrice = unitPrice,
+                    unit = unit
+                )
+            } else {
+                item
+            }
+        }
+        val updatedInvoice = invoice.copy(items = updatedItems)
+        viewModelScope.launch {
+            repository.updateInvoice(updatedInvoice)
+        }
     }
 
     // Remove item from active form

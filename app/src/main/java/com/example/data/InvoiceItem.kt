@@ -32,3 +32,21 @@ fun String.extractDouble(): Double {
     val match = regex.find(englishDigits)
     return match?.value?.toDoubleOrNull() ?: 1.0
 }
+
+fun String.toNormalizedDoubleOrNull(): Double? {
+    val normalized = this.trim()
+        .replace("۰", "0").replace("٠", "0")
+        .replace("۱", "1").replace("١", "1")
+        .replace("۲", "2").replace("٢", "2")
+        .replace("۳", "3").replace("٣", "3")
+        .replace("۴", "4").replace("٤", "4")
+        .replace("۵", "5").replace("٥", "5")
+        .replace("۶", "6").replace("٦", "6")
+        .replace("۷", "7").replace("٧", "7")
+        .replace("۸", "8").replace("٨", "8")
+        .replace("۹", "9").replace("٩", "9")
+        .replace("٫", ".")
+        .replace(",", "")
+        .replace("٬", "")
+    return normalized.toDoubleOrNull()
+}
